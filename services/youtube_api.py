@@ -2,6 +2,7 @@
 import re
 from datetime import datetime, timezone
 
+from core.scoring import sp_ok
 from core.utils import clamp, js_round, kol_key, split_tags, today, uid
 
 from .http import NetworkError, get_json
@@ -154,7 +155,11 @@ def search_creators(api, q, words_text="", negs_text="", label="", female=50, ag
             if negs and frac(lambda v: neg_hit(v_text(v))) >= 0.3:
                 excluded.append((title, "近期影片常出現排除詞")); continue
             share = frac(lambda v: any(w.lower() in v_text(v) for w in words) and not (negs and neg_hit(v_text(v))))
-            if share < 0.25:
+            sp = sp_stats(vids_all)
+            # 不因「近期影片很少提到相關詞」就排除的兩種頻道：
+            # 1. 搜尋結果裡出現 5 支以上影片 → 跟關鍵字高度相關（例如直接搜尋創作者名字）
+            # 2. 業配表現證實很好（至少 3 支業配、業配不太掉量）→ 跨類型創作者，交給受眾契合路線判斷
+            if share < 0.25 and c["hits"] < 5 and not sp_ok(sp):
                 excluded.append((title, "近期影片提到相關詞的比例太低")); continue
 
             def avg_of(a):
@@ -167,7 +172,7 @@ def search_creators(api, q, words_text="", negs_text="", label="", female=50, ag
             c["share"] = share
             c["score"] = 3 * share + 0.5 * min(c["hits"], 3) + (1 if c["ch_match"] else 0)
             c["tags"] = extract_tags(vids, words, title, c["topics"])
-            c["sp"] = sp_stats(vids_all)
+            c["sp"] = sp
             own = find_ig_handles(c["ch"]["snippet"].get("description") or "")
             cnt = count_ig_handles([v["full"] for v in vids])
             freq = sorted(cnt.items(), key=lambda x: -x[1])

@@ -649,7 +649,10 @@ function spOK(k){return (+k.sp_n||0)>=3&&spAdj(k)>=.85}   // 至少 3 支業配�
 function spStats(vids){
   const med=a=>{a=a.slice().sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
   const sp=vids.filter(v=>v.paid).map(v=>v.views),no=vids.filter(v=>!v.paid).map(v=>v.views);
-  return {sp_n:sp.length,sp_share:vids.length?+(sp.length/vids.length).toFixed(2):0,sp_ratio:sp.length&&no.length&&med(no)>0?+(med(sp)/med(no)).toFixed(2):null};
+  let ratio=sp.length&&no.length&&med(no)>0?+(med(sp)/med(no)).toFixed(2):null;
+  // 幾乎片片業配（一般影片不到 3 支）：沒有一般影片可比，業配就是他平常的觀看，業配表現算 1.0
+  if(ratio==null&&sp.length>=6&&no.length<3)ratio=1;
+  return {sp_n:sp.length,sp_share:vids.length?+(sp.length/vids.length).toFixed(2):0,sp_ratio:ratio};
 }
 const spText=k=>k.sp_ratio!=null&&isFinite(+k.sp_ratio)?`${Math.round(k.sp_ratio*100)}%（${k.sp_n} 支業配）`:'沒有資料';
 function fitOf(k,br){
@@ -1337,13 +1340,15 @@ async function ytSearch(){
         if(frac(v=>v.kids)>=.5){excluded.push([title,'兒童頻道']);continue}
         if(negs.length&&frac(v=>negHit(vText(v)))>=.3){excluded.push([title,'近期影片常出現排除詞']);continue}
         const share=frac(v=>words.some(w=>vText(v).includes(w.toLowerCase()))&&!(negs.length&&negHit(vText(v))));
-        if(share<.25){excluded.push([title,'近期影片提到相關詞的比例太低']);continue}
+        const sp=spStats(vidsAll);
+        // 不因「近期影片很少提到相關詞」就排除：搜尋結果出現 5 支以上影片（高度相關），或業配表現證實很好（跨類型創作者）
+        if(share<.25&&c.hits<5&&!spOK(sp)){excluded.push([title,'近期影片提到相關詞的比例太低']);continue}
         const avgOf=a=>{a=a.filter(x=>x!=null);return a.length?Math.round(a.reduce((s,x)=>s+x,0)/a.length):0};
         const now=Date.now();
         c.data={avg_views:avgOf(vids.map(v=>v.views)),avg_likes:avgOf(vids.map(v=>v.likes)),avg_comments:avgOf(vids.map(v=>v.comments)),posts_30d:times.filter(t=>now-t<=30*864e5).length};
         c.share=share;c.score=3*share+.5*Math.min(c.hits,3)+(c.chMatch?1:0);
         c.tags=extractTags(vids,words,title,c.topics);
-        c.sp=spStats(vidsAll);
+        c.sp=sp;
         {const own=findIgHandles(c.ch.snippet.description||''),cnt=countIgHandles(vids.map(v=>v.full));
          const freq=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
          c.ig=own[0]||(freq.length&&freq[0][1]>=Math.max(2,vids.length*.5)?freq[0][0]:'');

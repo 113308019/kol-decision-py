@@ -27,6 +27,9 @@ def sp_stats(vids):
     sp = [v["views"] for v in vids if v["paid"]]
     no = [v["views"] for v in vids if not v["paid"]]
     ratio = round(med(sp) / med(no), 2) if sp and no and med(no) > 0 else None
+    # 幾乎片片業配（一般影片不到 3 支）：沒有一般影片可比，業配就是他平常的觀看，業配表現算 1.0
+    if ratio is None and len(sp) >= 6 and len(no) < 3:
+        ratio = 1.0
     return {"sp_n": len(sp), "sp_share": round(len(sp) / len(vids), 2) if vids else 0, "sp_ratio": ratio}
 
 

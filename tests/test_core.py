@@ -140,3 +140,54 @@ class DataScienceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakeYouTube:
+    """假的 YouTube API：一個「什麼都拍、片片業配」的頻道，和一個不相關的頻道。"""
+
+    def __init__(self):
+        self.ch = {
+            "UC_how": ("HowFun", 1490000, 8, lambda i: {"title": f"第 {i} 集 超展開短劇", "desc": "本影片由某品牌贊助", "paid": True}),
+            "UC_misc": ("隨便聊聊頻道", 50000, 1, lambda i: {"title": f"日常 vlog {i}", "desc": "生活紀錄", "paid": False}),
+        }
+
+    def get(self, endpoint, params):
+        if endpoint == "search":
+            items = [{"snippet": {"channelId": cid}} for cid, c in self.ch.items() for _ in range(c[2])]
+            return {"items": items}
+        if endpoint == "channels":
+            return {"items": [{"id": cid, "snippet": {"title": c[0], "description": "台灣的創作者頻道", "country": "TW"},
+                               "statistics": {"subscriberCount": str(c[1])},
+                               "contentDetails": {"relatedPlaylists": {"uploads": "PL" + cid}}, "status": {}}
+                              for cid, c in self.ch.items()]}
+        if endpoint == "playlistItems":
+            cid = params["playlistId"][2:]
+            return {"items": [{"contentDetails": {"videoId": f"{cid}_{i}", "videoPublishedAt": "2026-12-01T00:00:00Z"}}
+                              for i in range(30)]}
+        if endpoint == "videos":
+            out = []
+            for vid in params["id"].split(","):
+                cid, i = vid.rsplit("_", 1)
+                v = self.ch[cid][3](int(i))
+                out.append({"id": vid, "snippet": {"title": v["title"], "description": v["desc"], "categoryId": "23"},
+                            "statistics": {"viewCount": "400000", "likeCount": "9000", "commentCount": "600"},
+                            "status": {}, "paidProductPlacementDetails": {"hasPaidProductPlacement": v["paid"]}})
+            return {"items": out}
+        raise AssertionError(endpoint)
+
+
+class SearchFilterTest(unittest.TestCase):
+    def test_all_sponsored_channel_gets_ratio(self):
+        from services.textutil import sp_stats
+        vids = [{"paid": True, "views": 1000} for _ in range(10)]
+        self.assertEqual(sp_stats(vids)["sp_ratio"], 1.0)
+
+    def test_creator_not_dropped_for_low_keyword_share(self):
+        from services.youtube_api import search_creators
+        r = search_creators(FakeYouTube(), "HowHow", "HowHow、業配、搞笑")
+        names = [x["k"]["name"] for x in r["results"]]
+        self.assertIn("HowFun", names)
+        self.assertNotIn("隨便聊聊頻道", names)
+        how = next(x["k"] for x in r["results"] if x["k"]["name"] == "HowFun")
+        self.assertEqual(how["sp_n"], 30)
+        self.assertEqual(how["sp_ratio"], 1.0)
