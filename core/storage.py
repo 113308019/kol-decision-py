@@ -10,6 +10,7 @@ import csv
 import io
 import json
 import os
+import time
 from datetime import datetime
 
 from .calibrate import fresh_calib, fresh_history
@@ -60,6 +61,7 @@ class AppState:
         self.calib_history = fresh_history()
         self.removed = []      # [{key, kol, date}]
         self.pool_extra = {}   # {分類: [帳號]}
+        self.ts = 0            # 最後修改時間（毫秒），雲端同步用來判斷哪邊比較新
 
     # ---------- 讀檔 ----------
     def load(self):
@@ -77,6 +79,7 @@ class AppState:
             self.calib_history = m.get("calib_history") or fresh_history()
             self.removed = m.get("removed", [])
             self.pool_extra = m.get("pool_extra", {})
+            self.ts = m.get("ts", 0)
         return self
 
     @staticmethod
@@ -92,6 +95,10 @@ class AppState:
                 "actual": actual}
 
     # ---------- 存檔 ----------
+    def touch(self):
+        """標記資料有修改（雲端同步用）。"""
+        self.ts = int(time.time() * 1000)
+
     def save(self):
         os.makedirs(DATA_DIR, exist_ok=True)
         with open(KOLS_PATH, "w", encoding="utf-8-sig", newline="") as f:
@@ -110,7 +117,7 @@ class AppState:
                             a.get("imp", ""), a.get("clicks", ""), a.get("conv", ""), a.get("revenue", "")])
         with open(MODEL_PATH, "w", encoding="utf-8") as f:
             json.dump({"brief": self.brief, "calib": self.calib, "calib_history": self.calib_history,
-                       "removed": self.removed, "pool_extra": self.pool_extra}, f, ensure_ascii=False, indent=2)
+                       "removed": self.removed, "pool_extra": self.pool_extra, "ts": self.ts}, f, ensure_ascii=False, indent=2)
 
     # ---------- KOL 增刪 ----------
     def upsert_kol(self, k):
@@ -162,9 +169,9 @@ class AppState:
         b = self.brief
         brief = {"budget": b["budget"], "goal": b["goal"], "keywords": b["keywords"], "gender": b["gender"], "age": b["age"],
                  "platforms": b["platforms"], "cvr": b["cvr"], "aov": b["aov"], "maxKol": b["max_kol"], "excludeHigh": b["exclude_high"]}
-        return {"app": "kol-decision", "version": 1, "exportedAt": datetime.now().isoformat(),
+        return {"app": "kol-decision", "version": 1, "exportedAt": datetime.now().isoformat(), "ts": self.ts,
                 "state": {"kols": self.kols, "campaigns": camps, "calib": self.calib, "calibHistory": self.calib_history,
-                          "brief": brief, "removed": self.removed, "poolExtra": self.pool_extra}}
+                          "brief": brief, "removed": self.removed, "poolExtra": self.pool_extra, "_ts": self.ts}}
 
     @staticmethod
     def read_backup(text):
@@ -198,6 +205,7 @@ class AppState:
         self.calib_history = st.get("calibHistory") or fresh_history()
         self.removed = st.get("removed") or []
         self.pool_extra = st.get("poolExtra") or {}
+        self.ts = pack.get("ts") or st.get("_ts") or 0
 
 
 # ---------- CSV ----------

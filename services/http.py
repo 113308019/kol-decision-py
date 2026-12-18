@@ -21,11 +21,16 @@ def _ssl_context():
 _CTX = _ssl_context()
 
 
-def get_json(url, params=None, headers=None, timeout=30):
-    """送出 GET，回傳 (HTTP 狀態碼, JSON 內容, 回應標頭)。"""
+def get_json(url, params=None, headers=None, timeout=30, method="GET", body=None):
+    """送出請求，回傳 (HTTP 狀態碼, JSON 內容, 回應標頭)。body 是 dict 時會轉成 JSON 送出。"""
     if params:
         url = url + ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers=headers or {"User-Agent": "kol-decision-py"})
+    headers = {"User-Agent": "kol-decision-py", **(headers or {})}
+    data = None
+    if body is not None:
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=_CTX) as r:
             body = r.read().decode("utf-8")
@@ -39,6 +44,16 @@ def get_json(url, params=None, headers=None, timeout=30):
                                "或執行 pip install certifi。") from e
         raise NetworkError(str(e.reason)) from e
     except (TimeoutError, OSError) as e:
+        raise NetworkError(str(e)) from e
+
+
+def get_text(url, timeout=30):
+    """下載純文字（例如 Gist 太大時的原始檔）。"""
+    req = urllib.request.Request(url, headers={"User-Agent": "kol-decision-py"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=_CTX) as r:
+            return r.read().decode("utf-8")
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise NetworkError(str(e)) from e
 
 

@@ -34,7 +34,11 @@ class App:
         tk.Label(left, text="KOL 合作決策輔助系統", font=F["h1"], fg=C["ink"], bg=C["paper"]).pack(anchor="w")
         tk.Label(left, text="輸入預算與行銷目標，看推薦哪些 KOL、為什麼，以及預期成效。", font=F["hint"], fg=C["muted"],
                  bg=C["paper"]).pack(anchor="w", pady=(2, 0))
-        tk.Label(top, text="資料存在這台電腦（data 資料夾）", font=F["hint"], fg=C["muted"], bg=C["paper"]).pack(side="right", anchor="s")
+        self.sync_label = tk.Label(top, text="資料存在這台電腦（data 資料夾）", font=F["hint"], fg=C["muted"], bg=C["paper"])
+        self.sync_label.pack(side="right", anchor="s")
+
+        from .sync import SyncController
+        self.sync = SyncController(self)
 
         # 分頁列（跟網頁版一樣：文字分頁 + 底線）
         nav = tk.Frame(root, bg=C["paper"], padx=24)
@@ -75,6 +79,7 @@ class App:
         self._toast = tk.Label(root, font=F["body"], fg=C["paper"], bg=C["ink"], padx=18, pady=10)
         self._toast_job = None
         self.render_all()
+        self.sync.start()
 
     # ---------- 共用 ----------
     def render_all(self):
@@ -87,10 +92,13 @@ class App:
         self.tabs["ml"].render()
 
     def persist(self):
+        """資料有修改：存檔，並排程上傳到雲端（有開同步的話）。"""
+        self.state.touch()
         try:
             self.state.save()
         except OSError as e:
             self.toast(f"存檔失敗：{e}")
+        self.sync.schedule()
 
     def toast(self, text):
         self._toast.configure(text=text)
@@ -148,6 +156,9 @@ class App:
             self.config[name] = value
         else:
             self.config.pop(name, None)
+        self.save_config()
+
+    def save_config(self):
         try:
             with open(CONFIG_PATH, "w", encoding="utf-8") as f:
                 json.dump(self.config, f, ensure_ascii=False, indent=2)

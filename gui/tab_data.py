@@ -1,6 +1,7 @@
 """分頁 6：資料與模型。CSV 匯入匯出、整包備份、平台基準、權重、已刪除的 KOL、模型版本。"""
 import json
 import tkinter as tk
+import webbrowser
 from datetime import datetime
 from tkinter import filedialog, messagebox, ttk
 
@@ -57,6 +58,9 @@ class DataTab:
         summary = (f"目前共 {len(st.kols)} 位 KOL：" + "、".join(f"{PLAT_LABEL[p]} {counts.get(p, 0)} 位" for p in PLATFORMS)
                    + "。來源：" + "、".join(f"{s} {n} 位" for s, n in srcs.items()) + "。")
         lab(out, summary, "hint", wrap=1150).pack(anchor="w", pady=(0, 16))
+        sp = panel(out)
+        sp.pack(fill="x", pady=(0, 20))
+        self._sync(sp.body)
 
         grid = tk.Frame(out, bg=C["paper"])
         grid.pack(fill="x", pady=(0, 24))
@@ -69,6 +73,52 @@ class DataTab:
             fn(pn.body)
 
     # ---------- 各區塊 ----------
+    def _sync(self, b):
+        sync = self.app.sync
+        lab(b, "雲端同步（跟網頁版、其他電腦自動同步）", "h3").pack(anchor="w")
+        lab(b, "貼上 GitHub 權杖後，資料會自動存到你 GitHub 帳號裡的一個私人 Gist。網頁版和這個程式貼同一把權杖，"
+               "就會讀寫同一份資料：在網頁版回填、校正，打開這裡就是最新的，反過來也一樣。"
+               "權杖只需要 gist 權限，不會動到你的程式碼；勾選「記住」會存在這台電腦的 config.json（不會上傳 GitHub）。",
+            "hint", wrap=1100).pack(anchor="w")
+        row = tk.Frame(b, bg=C["surface"])
+        row.pack(anchor="w", pady=(12, 0))
+        if not hasattr(self, "v_gh"):
+            self.v_gh = tk.StringVar(value=self.app.config.get("gh_token", ""))
+            self.v_gh_rem = tk.BooleanVar(value=bool(self.app.config.get("gh_token")))
+        ttk.Entry(row, textvariable=self.v_gh, show="•", width=40).pack(side="left", padx=(0, 8))
+        ttk.Button(row, text="連線並同步", style="Primary.TButton", command=self._gh_connect).pack(side="left", padx=(0, 8))
+        ttk.Checkbutton(row, text="在這台電腦記住", variable=self.v_gh_rem, command=self._gh_remember).pack(side="left", padx=(0, 12))
+        if sync.connected:
+            ttk.Button(row, text="立即同步", command=lambda: sync.pull()).pack(side="left", padx=(0, 8))
+            ttk.Button(row, text="停止同步", style="Danger.TButton", command=self._gh_stop).pack(side="left")
+        self.gh_msg = lab(b, "", "hint", wrap=1100)
+        self.gh_msg.pack(anchor="w", pady=(8, 0))
+        sync.on_msg = self._gh_show
+        self._gh_show()
+        link = lab(b, "還沒有權杖？點這裡到 GitHub 產生（只要勾 gist，到期日可選 90 天或不過期）", "hint", fg=C["accent"], cursor="hand2")
+        link.pack(anchor="w", pady=(6, 0))
+        link.bind("<Button-1>", lambda e: webbrowser.open(
+            "https://github.com/settings/tokens/new?scopes=gist&description=KOL%20system%20sync"))
+
+    def _gh_show(self):
+        if not getattr(self, "gh_msg", None) or not self.gh_msg.winfo_exists():
+            return
+        text, ok = self.app.sync.msg
+        self.gh_msg.configure(text=text, fg=C["good"] if ok else C["bad"] if ok is False else C["muted"])
+
+    def _gh_remember(self):
+        self.app.save_secret("gh_token", self.v_gh.get().strip(), self.v_gh_rem.get())
+
+    def _gh_connect(self):
+        self._gh_remember()
+        self.app.sync.connect(self.v_gh.get())
+
+    def _gh_stop(self):
+        self.v_gh.set("")
+        self.v_gh_rem.set(False)
+        self.app.sync.stop()
+        self.render()
+
     def _import(self, b):
         lab(b, "匯入 KOL 資料", "h3").pack(anchor="w")
         lab(b, "選擇 CSV 檔，或直接貼上內容。TikTok 等抓不到的平台，可以手動填好再匯入。", "hint", wrap=520).pack(anchor="w")
