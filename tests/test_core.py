@@ -89,6 +89,12 @@ class SponsorTest(unittest.TestCase):
         k = dict(kol("創意短劇工作室"), sp_n=0, sp_ratio=None)
         self.assertEqual(fit_of(k, DEFAULT_BRIEF)["cat"], 0)
 
+    def test_cross_needs_audience_fit(self):
+        # 很會業配的美妝創作者（受眾多是 18–24 歲女性），不會因為業配好就被推薦給男性 3C 產品
+        br = dict(DEFAULT_BRIEF, keywords="3C、科技", gender="male", age="25-34")
+        self.assertFalse(fit_of(kol("甜甜妝容"), br)["cross"])
+        self.assertTrue(fit_of(kol("甜甜妝容"), dict(DEFAULT_BRIEF, keywords="咖啡機"))["cross"])
+
     def test_weak_sponsor_warning(self):
         e = evaluate(kol("美妝課代表 Erin"), DEFAULT_BRIEF, fresh_calib())
         self.assertIn("業配容易掉量", reasons(e, DEFAULT_BRIEF)["bad"][0])

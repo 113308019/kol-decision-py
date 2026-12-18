@@ -644,6 +644,7 @@ const RISK_LABEL={low:'低風險',mid:'中風險',high:'高風險'};
    跨類型路線：至少 3 支業配、調整後比值 ≥ 0.85，關鍵字不符時改用受眾契合判斷 */
 const SPON_RE=/本(集|影片|片|支影片).{0,8}(由|感謝).{0,20}(贊助|提供|合作)|贊助商|業配|工商時間|#合作|#ad\b|#sponsored|sponsored by|paid promotion|感謝.{0,15}(贊助|合作夥伴)/i;
 function spAdj(k){const n=+k.sp_n||0,r=+k.sp_ratio;return n>0&&k.sp_ratio!=null&&isFinite(r)&&r>0?(n*r+2)/(n+2):1}
+const AUD_MIN=28;   // 跨類型路線要求的受眾契合（性別＋年齡，滿分 40）
 function spOK(k){return (+k.sp_n||0)>=3&&spAdj(k)>=.85}   // 至少 3 支業配、而且業配不太掉量，才算「證實很會業配」
 function spStats(vids){
   const med=a=>{a=a.slice().sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
@@ -656,13 +657,14 @@ function fitOf(k,br){
   const terms=[...(k.tags||[]),k.category||'',k.name||''].map(x=>String(x).toLowerCase()).filter(Boolean);
   const matched=kws.filter(w=>{const q=w.toLowerCase();return terms.some(t=>t.includes(q)||(t.length>=2&&q.includes(t)&&t.length/q.length>=.6))});
   let cat=kws.length?(matched.length?Math.round(60*(.5+.5*matched.length/kws.length)):0):40;
-  /* 受眾契合路線：關鍵字不符，但業配表現證實能把各種產品拍好 → 關鍵字項給基本分 30，改看受眾性別、年齡 */
-  let cross=false;if(kws.length&&!matched.length&&spOK(k)){cat=30;cross=true}
   let g=20;
   if(br.gender==='female')g=20*Math.max(0,1-Math.abs(80-k.female_pct)/60);
   if(br.gender==='male')g=20*Math.max(0,1-Math.abs(20-k.female_pct)/60);
   let a=20;
   if(br.age!=='all'){const i=AGES.indexOf(br.age),j=AGES.indexOf(k.main_age);a=i===j?20:(j>=0&&Math.abs(i-j)===1?10:0)}
+  /* 受眾契合路線：關鍵字不符，但業配表現證實能把各種產品拍好，而且受眾性別＋年齡契合至少 70%（28/40）
+     → 關鍵字項給基本分 30，不直接排除 */
+  let cross=false;if(kws.length&&!matched.length&&spOK(k)&&g+a>=AUD_MIN){cat=30;cross=true}
   return {total:Math.round(cat+g+a),cat,g,a,matched,kwCount:kws.length,cross};
 }
 function predict(k,br,fit){

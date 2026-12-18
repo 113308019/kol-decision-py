@@ -21,6 +21,9 @@ def sp_adj(k):
     return (n * r + 2) / (n + 2) if n > 0 and is_num(r) and r > 0 else 1
 
 
+AUD_MIN = 28  # 跨類型路線要求的受眾契合（性別＋年齡，滿分 40）
+
+
 def sp_ok(k):
     """至少 3 支業配、而且業配不太掉量，才算「證實很會業配」。"""
     return (k.get("sp_n") or 0) >= 3 and sp_adj(k) >= 0.85
@@ -76,11 +79,6 @@ def fit_of(k, brief):
         cat = js_round(60 * (0.5 + 0.5 * len(matched) / len(kws))) if matched else 0
     else:
         cat = 40
-    # 受眾契合路線：關鍵字不符，但業配表現證實能把各種產品拍好 → 關鍵字項給基本分 30，改看受眾性別、年齡
-    cross = False
-    if kws and not matched and sp_ok(k):
-        cat, cross = 30, True
-
     g = 20
     if brief.get("gender") == "female":
         g = 20 * max(0, 1 - abs(80 - k["female_pct"]) / 60)
@@ -92,6 +90,12 @@ def fit_of(k, brief):
         i = AGES.index(brief["age"]) if brief.get("age") in AGES else -1
         j = AGES.index(k["main_age"]) if k.get("main_age") in AGES else -1
         a = 20 if i == j else (10 if j >= 0 and abs(i - j) == 1 else 0)
+
+    # 受眾契合路線：關鍵字不符，但業配表現證實能把各種產品拍好，而且受眾性別＋年齡契合至少 70%（28/40）
+    # → 關鍵字項給基本分 30，不直接排除
+    cross = False
+    if kws and not matched and sp_ok(k) and g + a >= AUD_MIN:
+        cat, cross = 30, True
 
     return {"total": js_round(cat + g + a), "cat": cat, "g": g, "a": a, "matched": matched, "kw_count": len(kws), "cross": cross}
 
