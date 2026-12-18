@@ -621,9 +621,11 @@ function uid(){return Math.random().toString(36).slice(2,10)}
 let toastT;function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),2200)}
 
 /* ---------- model ---------- */
+// 互動率：YouTube 用「讚＋留言 ÷ 觀看數」（訂閱的人不會每支都看，用訂閱數當分母會把大頻道都算成低互動），其他平台用 ÷ 粉絲數
+function erOf(k){const l=k.avg_likes+k.avg_comments;if(k.platform==='YouTube')return k.avg_views>0?l/k.avg_views:0;return k.followers>0?l/k.followers:0}
 function metrics(k){
   const b=BENCH[k.platform]||BENCH.IG;
-  const er=k.followers>0?(k.avg_likes+k.avg_comments)/k.followers:0;
+  const er=erOf(k);
   const reach=k.followers>0?k.avg_views/k.followers:0;
   const cpm=k.avg_views>0?k.price/k.avg_views*1000:Infinity;
   const cl=k.avg_likes>0?k.avg_comments/k.avg_likes:0;
@@ -641,11 +643,11 @@ const RISK_LABEL={low:'低風險',mid:'中風險',high:'高風險'};
    sp_ratio：業配影片觀看的中位數 ÷ 一般影片觀看的中位數（1 代表業配不掉量）
    sp_n：找到幾支業配影片；sp_share：業配影片占近期影片的比例
    業配支數少時結果不穩，所以往 1 拉回（加 2 支「表現普通」的虛擬影片一起平均）
-   跨類型路線：至少 3 支業配、調整後比值 ≥ 0.85，關鍵字不符時改用受眾契合判斷 */
+   跨類型路線：至少 2 支業配、調整後比值 ≥ 0.85，關鍵字不符時改用受眾契合判斷 */
 const SPON_RE=/本(集|影片|片|支影片).{0,8}(由|感謝).{0,20}(贊助|提供|合作)|贊助商|業配|工商時間|#合作|#ad\b|#sponsored|sponsored by|paid promotion|感謝.{0,15}(贊助|合作夥伴)/i;
 function spAdj(k){const n=+k.sp_n||0,r=+k.sp_ratio;return n>0&&k.sp_ratio!=null&&isFinite(r)&&r>0?(n*r+2)/(n+2):1}
 const AUD_MIN=28;   // 跨類型路線要求的受眾契合（性別＋年齡，滿分 40）
-function spOK(k){return (+k.sp_n||0)>=3&&spAdj(k)>=.85}   // 至少 3 支業配、而且業配不太掉量，才算「證實很會業配」
+function spOK(k){return (+k.sp_n||0)>=2&&spAdj(k)>=.85}   // 至少 2 支業配、而且業配不太掉量，才算「證實很會業配」
 function spStats(vids){
   const med=a=>{a=a.slice().sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
   const sp=vids.filter(v=>v.paid).map(v=>v.views),no=vids.filter(v=>!v.paid).map(v=>v.views);
@@ -1098,9 +1100,9 @@ function renderData(){
       <div class="inline" style="margin-top:16px"><button class="btn danger" id="reset-kols">還原範例 KOL</button><button class="btn danger" id="reset-model">重設模型與結案紀錄</button></div>
     </div>
     <div class="panel"><h3>平台基準（評分依據）</h3><div class="scroll"><table class="t">
-      <tr><th>平台</th><th class="n">互動率</th><th class="n">觀看／粉絲</th><th class="n">每千次觀看</th><th class="n">點擊率</th></tr>
+      <tr><th>平台</th><th class="n">互動率<sup>*</sup></th><th class="n">觀看／粉絲</th><th class="n">每千次觀看</th><th class="n">點擊率</th></tr>
       ${PLATFORMS.map(p=>`<tr><td>${PLAT_LABEL[p]}</td><td class="n">${pct(BENCH[p].er,1)}</td><td class="n">${pct(BENCH[p].reach,0)}</td><td class="n">NT$${BENCH[p].cpm}</td><td class="n">${pct(BENCH[p].ctr,1)}</td></tr>`).join('')}
-    </table></div><p class="note">各面向原始分以「達到平台基準 = 50 分」換算，上限 100。這些基準是原型用的假設值，正式版應該用業界報告或歷史資料替換。</p></div>
+    </table></div><p class="note">各面向原始分以「達到平台基準 = 50 分」換算，上限 100。這些基準是原型用的假設值，正式版應該用業界報告或歷史資料替換。<br>* 互動率＝（讚＋留言）÷ 粉絲數；YouTube 改用 ÷ 平均觀看，因為訂閱的人不會每支影片都看。</p></div>
     <div class="panel"><h3>各目標的權重</h3><div class="scroll"><table class="t">
       <tr><th>目標</th>${['fit','er','reach','cost'].map(k=>`<th class="n">${PART_LABEL[k]}</th>`).join('')}</tr>
       ${Object.values(GOALS).map(g=>`<tr><td>${g.label}</td>${['fit','er','reach','cost'].map(k=>`<td class="n">${Math.round(g.w[k]*100)}%</td>`).join('')}</tr>`).join('')}
@@ -2149,7 +2151,7 @@ if(document.getElementById('gh-token').value)ghConnect(true);
 
 /* ================= 擴充功能：資料分析、機器學習、匯出 Excel、API 設定 ================= */
 const X_PC={IG:'#C13584',YouTube:'#D92B2B',TikTok:'#0A8F95',X:'#6B7280'};
-const xEr=k=>k.followers>0?(k.avg_likes+k.avg_comments)/k.followers:0;
+const xEr=erOf;
 const xValid=()=>state.kols.filter(k=>k.followers>0&&k.avg_views>0&&k.price>0);
 function xSeg(id,fn){const el=document.getElementById(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v)})}
 

@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.calibrate import blended, calib_targets, demo_campaigns, fresh_calib, mape  # noqa: E402
 from core.constants import DEFAULT_BRIEF, sample_kols  # noqa: E402
 from core.recommend import recommend  # noqa: E402
-from core.scoring import evaluate, fit_of, metrics, reasons  # noqa: E402
+from core.scoring import evaluate, fit_of, metrics, reasons, sp_ok  # noqa: E402
 from core.storage import AppState, import_csv  # noqa: E402
 
 
@@ -25,6 +25,23 @@ class ScoringTest(unittest.TestCase):
         self.assertAlmostEqual(m["reach"], 24000 / 86000)
         self.assertAlmostEqual(m["cpm"], 18000 / 24000 * 1000)
         self.assertEqual(m["risk"], 0)
+
+    def test_youtube_er_uses_views(self):
+        # 真實大頻道（HowFun）：訂閱 154 萬、平均觀看 27.8 萬、讚＋留言約 4,361
+        # 用訂閱數當分母只有 0.28%，會被誤判成假粉絲；用觀看數當分母是 1.57%，正常
+        k = {"platform": "YouTube", "followers": 1540000, "avg_views": 277548, "avg_likes": 4116,
+             "avg_comments": 245, "posts_30d": 11, "growth_30d": 0, "price": 393000}
+        m = metrics(k)
+        self.assertAlmostEqual(m["er"], (4116 + 245) / 277548)
+        self.assertFalse(any("假粉絲" in f["t"] for f in m["flags"]))
+        # IG 還是除以粉絲數
+        self.assertAlmostEqual(metrics({**k, "platform": "IG"})["er"], (4116 + 245) / 1540000)
+
+    def test_two_sponsored_videos_enough(self):
+        # 2 支業配、比值 3.77 → 調整後 (2×3.77+2)/4 = 2.385，算「證實很會業配」；1 支不算
+        self.assertTrue(sp_ok({"sp_n": 2, "sp_ratio": 3.77}))
+        self.assertFalse(sp_ok({"sp_n": 1, "sp_ratio": 5}))
+        self.assertFalse(sp_ok({"sp_n": 2, "sp_ratio": 0.5}))
 
     def test_fake_follower_risk(self):
         # Vivi 美妝實驗室：留言只有 4、互動率很低 → 高風險

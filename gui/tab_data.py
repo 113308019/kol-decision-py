@@ -183,7 +183,8 @@ class DataTab:
         rows = [[PLAT_LABEL[p], pct(BENCH[p]["er"], 1), pct(BENCH[p]["reach"], 0), f"NT${BENCH[p]['cpm']}", pct(BENCH[p]["ctr"], 1)]
                 for p in PLATFORMS]
         table(b, ["平台", "互動率", "觀看／粉絲", "每千次觀看", "點擊率"], rows, num_cols=(1, 2, 3, 4)).pack(anchor="w", fill="x")
-        lab(b, "各面向原始分以「達到平台基準 = 50 分」換算，上限 100。這些基準是原型用的假設值，正式版應該用業界報告或歷史資料替換。",
+        lab(b, "各面向原始分以「達到平台基準 = 50 分」換算，上限 100。這些基準是原型用的假設值，正式版應該用業界報告或歷史資料替換。"
+            "互動率＝（讚＋留言）÷ 粉絲數；YouTube 改用 ÷ 平均觀看，因為訂閱的人不會每支影片都看。",
             "hint", wrap=520).pack(anchor="w", pady=(10, 0))
 
     def _weights(self, b):

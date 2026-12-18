@@ -25,8 +25,8 @@ AUD_MIN = 28  # 跨類型路線要求的受眾契合（性別＋年齡，滿分 
 
 
 def sp_ok(k):
-    """至少 3 支業配、而且業配不太掉量，才算「證實很會業配」。"""
-    return (k.get("sp_n") or 0) >= 3 and sp_adj(k) >= 0.85
+    """至少 2 支業配、而且業配不太掉量，才算「證實很會業配」。支數少時 sp_adj 會往 1 拉回，所以不會被一兩支爆紅片騙到。"""
+    return (k.get("sp_n") or 0) >= 2 and sp_adj(k) >= 0.85
 
 
 def sp_text(k):
@@ -38,12 +38,21 @@ def bench_of(k):
     return BENCH.get(k.get("platform"), BENCH["IG"])
 
 
+def er_of(k):
+    """互動率。YouTube 用（讚＋留言）÷ 平均觀看：訂閱的人不會每支影片都看，用訂閱數當分母會把大頻道都算成低互動。
+    其他平台用（讚＋留言）÷ 粉絲數。"""
+    eng = k["avg_likes"] + k["avg_comments"]
+    if k.get("platform") == "YouTube":
+        return eng / k["avg_views"] if k["avg_views"] > 0 else 0
+    return eng / k["followers"] if k["followers"] > 0 else 0
+
+
 def metrics(k):
     """互動率、觸及率、CPM、留言按讚比，以及風險檢查。"""
     b = bench_of(k)
     followers, views = k["followers"], k["avg_views"]
     likes, comments = k["avg_likes"], k["avg_comments"]
-    er = (likes + comments) / followers if followers > 0 else 0
+    er = er_of(k)
     reach = views / followers if followers > 0 else 0
     cpm = k["price"] / views * 1000 if views > 0 else math.inf
     cl = comments / likes if likes > 0 else 0

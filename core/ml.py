@@ -20,7 +20,9 @@ def to_dataframe(kols: list) -> pd.DataFrame:
     if df.empty:
         return df
     df = df[(df["followers"] > 0) & (df["avg_views"] > 0) & (df["price"] > 0)].copy()
-    df["er"] = (df["avg_likes"] + df["avg_comments"]) / df["followers"]
+    eng = df["avg_likes"] + df["avg_comments"]
+    # 互動率的算法跟評分一致：YouTube 除以觀看數，其他平台除以粉絲數
+    df["er"] = np.where(df["platform"] == "YouTube", eng / df["avg_views"], eng / df["followers"])
     df["reach"] = df["avg_views"] / df["followers"]
     df["cpm"] = df["price"] / df["avg_views"] * 1000
     return df
