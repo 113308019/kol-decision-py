@@ -1,0 +1,2255 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KOL 合作決策輔助系統</title>
+<meta name="claude:search" content="KOL 合作決策輔助系統：輸入預算與行銷目標，推薦 KOL 組合並預估成效，可結案回填校正模型。含 YouTube 搜尋、Instagram 抓取、資料分析長條圖、機器學習預測觀看數與報價、匯出 Excel 提案報告，以及集中輸入 API 金鑰的設定頁。白底藍色重點的分頁式工具介面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F3F4F6; --surface:#FFFFFF; --sunk:#E9EBEF; --ink:#1B1F27; --muted:#5D6470; --line:#DDE0E6;
+  --accent:#2346C4; --accent-ink:#FFFFFF; --accent-soft:#E6EBFA;
+  --c-fit:#2346C4; --c-er:#D69A2D; --c-reach:#1C8C9C; --c-cost:#A3A9B4; --c-pen:#C2413A;
+  --good:#1D7F55; --warn:#A8690F; --bad:#C2413A;
+  --good-soft:#DDF2E8; --warn-soft:#FBEBD2; --bad-soft:#F8DEDC;
+  --p-IG:#C13584; --p-YouTube:#D92B2B; --p-TikTok:#0A8F95; --p-X:#2A2F3A;
+  --num:"Space Grotesk","Noto Sans TC",system-ui,sans-serif;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#121418; --surface:#191C21; --sunk:#21252B; --ink:#E7E9EC; --muted:#9CA2AC; --line:#2D3138;
+    --accent:#829CFF; --accent-ink:#121418; --accent-soft:#232C47;
+    --c-fit:#829CFF; --c-er:#E8B45A; --c-reach:#45B8C7; --c-cost:#6E7480; --c-pen:#F0716A;
+    --good:#4CC28E; --warn:#E5A84A; --bad:#F0716A;
+    --good-soft:#143326; --warn-soft:#3A2A10; --bad-soft:#3D1A19;
+    --p-IG:#E86BB0; --p-YouTube:#FF6B6B; --p-TikTok:#3FD0D6; --p-X:#C9CED8;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#121418; --surface:#191C21; --sunk:#21252B; --ink:#E7E9EC; --muted:#9CA2AC; --line:#2D3138;
+  --accent:#829CFF; --accent-ink:#121418; --accent-soft:#232C47;
+  --c-fit:#829CFF; --c-er:#E8B45A; --c-reach:#45B8C7; --c-cost:#6E7480; --c-pen:#F0716A;
+  --good:#4CC28E; --warn:#E5A84A; --bad:#F0716A;
+  --good-soft:#143326; --warn-soft:#3A2A10; --bad-soft:#3D1A19;
+  --p-IG:#E86BB0; --p-YouTube:#FF6B6B; --p-TikTok:#3FD0D6; --p-X:#C9CED8;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:15px;line-height:1.6}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+b,strong{font-weight:600}
+
+.top{max-width:1240px;margin:0 auto;padding:28px 24px 0;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.top h1{margin:0;font-size:24px;line-height:1.25;font-weight:600}
+.top p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.sync{font-size:13px;color:var(--muted)}
+nav.tabs{max-width:1240px;margin:20px auto 0;padding:0 24px;display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav.tabs a{padding:12px 16px;text-decoration:none;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;transition:color .15s ease-out}
+nav.tabs a:hover{color:var(--ink)}
+nav.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+main{max-width:1240px;margin:0 auto;padding:24px 24px 64px}
+section.view[hidden]{display:none}
+
+h2{font-size:20px;font-weight:600;margin:0 0 4px;line-height:1.4}
+h3{font-size:16px;font-weight:500;margin:0 0 8px}
+.hint{color:var(--muted);font-size:13px;margin:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px}
+
+/* recommend layout */
+.rec{display:grid;grid-template-columns:330px minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:960px){.rec{grid-template-columns:1fr}}
+.brief{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);background:var(--ink);color:var(--paper);border-radius:16px;padding:24px}
+@media (max-width:960px){.brief{position:static}}
+/* 深色模式：條件面板改成高一階的深色表面，不要整塊亮起來 */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .brief{--paper:#E7E9EC;--ink:#22262D;border:1px solid var(--line)}}
+:root[data-theme="dark"] .brief{--paper:#E7E9EC;--ink:#22262D;border:1px solid var(--line)}
+.brief h2{color:var(--paper)}
+.brief .hint{color:color-mix(in srgb,var(--paper) 70%,transparent)}
+.field{margin-top:16px}
+.field>label,.field>.lbl{display:block;font-size:13px;font-weight:500;margin-bottom:8px;color:color-mix(in srgb,var(--paper) 80%,transparent)}
+.brief input[type=number],.brief input[type=text],.brief select{width:100%;background:color-mix(in srgb,var(--paper) 8%,transparent);border:1px solid color-mix(in srgb,var(--paper) 18%,transparent);border-radius:8px;padding:8px 12px;color:var(--paper)}
+.brief select option{color:#172036;background:#fff}
+.budget input{font-family:var(--num);font-size:24px;font-weight:500;font-variant-numeric:tabular-nums}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:color-mix(in srgb,var(--paper) 8%,transparent);border-radius:10px;padding:4px}
+.seg label{position:relative;text-align:center;padding:8px 0;border-radius:6px;cursor:pointer;font-size:14px;color:color-mix(in srgb,var(--paper) 80%,transparent)}
+.seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.seg label:has(input:checked){background:var(--paper);color:var(--ink);font-weight:500}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent)}
+.plats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.plats label{display:flex;align-items:center;gap:8px;font-size:14px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--paper) 18%,transparent);border-radius:8px;cursor:pointer}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-top:16px;cursor:pointer}
+.check input{margin-top:4px}
+
+/* results */
+.summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.summary div{padding:16px 20px;border-left:1px solid var(--line)}
+.summary div:first-child{border-left:0}
+.summary span{display:block;font-size:12px;color:var(--muted)}
+.summary b{display:block;font-family:var(--num);font-size:24px;font-weight:500;line-height:1.3;margin-top:4px;font-variant-numeric:tabular-nums}
+@media (max-width:720px){.summary{grid-template-columns:1fr 1fr}.summary div{border-left:0;border-top:1px solid var(--line)}.summary div:nth-child(-n+2){border-top:0}.summary div:nth-child(even){border-left:1px solid var(--line)}}
+.roi-pos{color:var(--good)} .roi-neg{color:var(--bad)}
+.reshead{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin:32px 0 12px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:0}
+.hatch{background:repeating-linear-gradient(135deg,var(--c-pen) 0 2px,transparent 2px 5px);border:1px solid var(--c-pen)}
+
+.pick{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin-bottom:12px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px 32px}
+@media (max-width:720px){.pick{grid-template-columns:1fr}}
+.who{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.who strong{font-size:16px;font-weight:600}
+.who .handle{color:var(--muted);font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--muted);line-height:1.6}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--pc,var(--muted))}
+.chip.IG{--pc:var(--p-IG)} .chip.YouTube{--pc:var(--p-YouTube)} .chip.TikTok{--pc:var(--p-TikTok)} .chip.X{--pc:var(--p-X)}
+.tags{display:inline-flex;flex-wrap:wrap;gap:4px}
+.tag{display:inline-block;font-size:12px;padding:0 8px;border-radius:6px;background:var(--sunk);color:var(--muted);line-height:20px}
+.tag.hit{background:var(--accent-soft);color:var(--accent);font-weight:500}
+.risk{display:inline-block;font-size:12px;font-weight:500;padding:0 8px;border-radius:6px;line-height:20px}
+.risk.low{background:none;color:var(--muted);padding:0} .risk.mid{background:var(--warn-soft);color:var(--warn)} .risk.high{background:var(--bad-soft);color:var(--bad)}
+
+.score{display:flex;align-items:center;gap:16px;margin-top:12px}
+.score .total{font-family:var(--num);font-weight:500;font-size:32px;line-height:1;min-width:52px;font-variant-numeric:tabular-nums}
+.bar{position:relative;flex:1;height:12px;background:var(--sunk);border-radius:4px;overflow:hidden;display:flex}
+.bar span+span{box-shadow:inset 2px 0 0 var(--surface)}
+.bar.big{height:20px}
+.bar span{height:100%}
+.bar .pen{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--c-pen) 0 2px,transparent 2px 5px);border-left:2px solid var(--c-pen)}
+.s-fit{background:var(--c-fit)} .s-er{background:var(--c-er)} .s-reach{background:var(--c-reach)} .s-cost{background:var(--c-cost)}
+.why{margin:12px 0 0;padding:0;list-style:none;font-size:14px}
+.why li{padding-left:16px;position:relative;margin-top:4px}
+.why li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.why li.warn::before{background:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 16px;align-content:start}
+.kpis div span{display:block;font-size:12px;color:var(--muted)}
+.kpis div b{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:18px;font-weight:500}
+.price{font-family:var(--num);font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 16px;cursor:pointer;font-weight:500;text-decoration:none;color:var(--ink);transition:background-color .15s ease-out,border-color .15s ease-out}
+.btn:hover{background:var(--sunk)}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,var(--ink))}
+.btn.small{padding:4px 12px;font-size:13px}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.inline input[type=text]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;min-width:220px}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:32px;text-align:center}
+.empty p{margin:0 0 16px;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin-top:16px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:8px;font-size:14px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+
+/* ranking */
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.filters select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px}
+.rank details{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.rank summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:34px minmax(0,1.5fr) 90px 80px minmax(140px,1.6fr) 60px;gap:12px;align-items:center;padding:12px 16px}
+.rank summary::-webkit-details-marker{display:none}
+.rank .no{font-family:var(--num);color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+.rank .tot{font-family:var(--num);font-weight:500;font-size:20px;text-align:right;font-variant-numeric:tabular-nums}
+.rank .col{font-size:13px;font-family:var(--num);font-variant-numeric:tabular-nums}
+.rank .col span{display:block;color:var(--muted);font-size:12px;font-family:"Noto Sans TC",system-ui,sans-serif}
+@media (max-width:760px){.rank summary{grid-template-columns:28px minmax(0,1fr) 54px}.rank .col,.rank .barcell{display:none}}
+.detail{border-top:1px solid var(--line);padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.scroll{overflow-x:auto}
+table.t{border-collapse:collapse;width:100%;font-size:13px}
+table.t th,table.t td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t th{font-weight:500;color:var(--muted);font-size:12px}
+table.t td.n,table.t th.n{text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums}
+
+/* review */
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:960px){.cols{grid-template-columns:1fr}}
+.camp{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:16px;overflow:hidden}
+.camp>header{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 20px;background:var(--sunk)}
+.rec-row{padding:16px 20px;border-top:1px solid var(--line)}
+.rec-row:first-of-type{border-top:0}
+.rec-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 16px;margin-top:8px;font-size:14px}
+.rec-grid .k{color:var(--muted);font-size:12px;margin-bottom:2px}
+.rec-grid b{font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:500}
+.err{font-family:var(--num);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;margin-left:8px;padding-bottom:1px;border-bottom:2px solid currentColor}
+.err.g{color:var(--good)} .err.w{color:var(--warn)} .err.b{color:var(--bad)}
+.fill{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px;margin-top:12px;align-items:end}
+@media (max-width:640px){.fill{grid-template-columns:1fr 1fr}}
+.fill label{font-size:12px;color:var(--muted)}
+.fill input{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px;font-family:var(--num)}
+.pill{font-size:12px;padding:0 8px;border-radius:6px;line-height:20px;background:var(--warn-soft);color:var(--warn);font-weight:500}
+.pill.done{background:var(--good-soft);color:var(--good)}
+.cmp{margin-top:12px}
+.cmp .r{display:grid;grid-template-columns:112px minmax(0,1fr);gap:12px;align-items:center;margin-bottom:12px;font-size:13px}
+.cmp .bars div{height:8px;border-radius:2px;margin:2px 0}
+.cmp .pb{background:var(--c-cost)} .cmp .ab{background:var(--accent)}
+.big-num{font-family:var(--num);font-size:28px;font-weight:500;line-height:1.2;font-variant-numeric:tabular-nums}
+
+/* data */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;align-items:start}
+textarea{width:100%;min-height:120px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;background:var(--sunk);padding:1px 5px;border-radius:4px}
+.msg{margin-top:12px;font-size:13px}
+.msg.ok{color:var(--good)} .msg.bad{color:var(--bad)}
+.yt-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.yt-form label{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-bottom:4px}
+.yt-form input,.yt-form select{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px}
+.yt-form .wide{grid-column:1/-1}
+.prog{margin-top:16px;font-size:14px;color:var(--muted)}
+.prog .bar{height:4px;margin-top:8px}
+.prog .bar span{background:var(--accent)}
+.ex{margin:8px 0 0;padding-left:20px;font-size:13px;color:var(--muted)}
+table.t td.ck,table.t th.ck{width:32px}
+.x-row{justify-content:space-between;flex-wrap:wrap;gap:10px}
+.x-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);background:var(--sunk);border-radius:8px;padding:3px}
+.x-seg button{border:0;background:none;padding:7px 14px;border-radius:6px;color:var(--muted);cursor:pointer;font:inherit;font-size:14px}
+.x-seg button.on{background:var(--surface);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.x-bars{display:grid;gap:8px}.x-bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:14px}
+.x-bar i{display:block;height:16px;border-radius:3px;background:var(--accent)}.x-bar em{font-style:normal;text-align:end;font-variant-numeric:tabular-nums}
+.x-scroll{overflow-x:auto}.x-heat{border-collapse:collapse;font-size:13px;min-width:420px}.x-heat th,.x-heat td{padding:7px 10px;border:1px solid var(--line);text-align:end;font-variant-numeric:tabular-nums}.x-heat th{color:var(--muted);font-weight:500}.x-heat th:first-child,.x-heat td:first-child{text-align:start}
+.x-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.x-kpis div{background:var(--surface);padding:14px 16px}.x-kpis span{display:block;font-size:12px;color:var(--muted)}.x-kpis b{display:block;font-size:24px;font-weight:400;font-variant-numeric:tabular-nums;margin-top:2px}
+.x-two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}@media(max-width:860px){.x-two{grid-template-columns:minmax(0,1fr)}}
+.x-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.x-form label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.x-form input,.x-form select,.x-key,#x-name{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:9px 12px;font:inherit;font-size:16px}
+.x-key{min-width:0;flex:1}
+.x-api{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px}
+.x-warn{border-color:var(--warn)}
+.x-export{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}#x-name{max-width:320px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>KOL 合作決策輔助系統</h1>
+    <p>輸入預算與行銷目標，看推薦哪些 KOL、為什麼，以及預期成效。</p>
+  </div>
+  <div class="sync" id="sync">資料存在這台裝置</div>
+</header>
+<nav class="tabs" aria-label="功能">
+  <a href="#recommend" data-view="recommend">推薦組合</a>
+  <a href="#ranking" data-view="ranking">KOL 排名</a>
+  <a href="#review" data-view="review">結案回填</a>
+  <a href="#youtube" data-view="youtube">YouTube 搜尋</a>
+  <a href="#instagram" data-view="instagram">Instagram 抓取</a>
+  <a href="#data" data-view="data">資料與模型</a>
+  <a href="#analysis" data-view="analysis">資料分析</a>
+  <a href="#ml" data-view="ml">機器學習</a>
+  <a href="#api" data-view="api">API 設定</a>
+</nav>
+<main>
+  <section class="view" id="view-recommend">
+    <div class="rec">
+      <form class="brief" id="brief" onsubmit="return false">
+        <h2>合作條件</h2>
+        <p class="hint">改任何一項，右邊推薦會即時更新。</p>
+        <div class="field budget"><label for="f-budget">總預算（新台幣）</label><input id="f-budget" type="number" min="0" step="1000"></div>
+        <div class="field"><span class="lbl">行銷目標</span>
+          <div class="seg" role="radiogroup" aria-label="行銷目標">
+            <label><input type="radio" name="goal" value="exposure">曝光</label>
+            <label><input type="radio" name="goal" value="engage">互動</label>
+            <label><input type="radio" name="goal" value="convert">轉換</label>
+          </div>
+        </div>
+        <div class="field"><label for="f-kw">需求關鍵字</label><input id="f-kw" type="text" autocomplete="off" placeholder="例如：物理治療、運動傷害"><p class="hint" style="margin-top:4px">用頓號或空格分隔，比對 KOL 的內容標籤。</p></div>
+        <div class="row2">
+          <div class="field"><label for="f-gender">目標性別</label><select id="f-gender"><option value="all">不限</option><option value="female">女性為主</option><option value="male">男性為主</option></select></div>
+          <div class="field"><label for="f-age">目標年齡</label><select id="f-age"><option value="all">不限</option></select></div>
+        </div>
+        <div class="field"><span class="lbl">平台</span><div class="plats" id="f-plats"></div></div>
+        <div class="row2">
+          <div class="field"><label for="f-cvr">預估轉換率（%）</label><input id="f-cvr" type="number" min="0" step="0.1"></div>
+          <div class="field"><label for="f-aov">平均客單價</label><input id="f-aov" type="number" min="0" step="50"></div>
+        </div>
+        <div class="field"><label for="f-max">最多合作幾位</label><input id="f-max" type="number" min="1" max="20" step="1"></div>
+        <label class="check"><input type="checkbox" id="f-risk">排除高風險帳號（疑似假粉、刷互動）</label>
+      </form>
+      <div><div id="rec-out" aria-live="polite"></div>
+        <div class="panel" style="margin-top:20px">
+          <h3>匯出提案報告（Excel）</h3>
+          <p class="hint">把目前的推薦組合存成 Excel，內含摘要、推薦名單（附推薦理由）、全部 KOL 評分三個工作表，可以直接給品牌看。</p>
+          <div class="x-export"><input id="x-name" aria-label="專案名稱" value="KOL 合作提案"><button class="btn primary" id="x-xlsx">匯出 Excel</button></div>
+          <div class="msg" id="x-xlsx-msg" role="status"></div>
+        </div></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-ranking" hidden>
+    <h2>KOL 排名</h2>
+    <p class="hint">分數依「推薦組合」頁的條件計算，藍色標籤代表符合需求關鍵字。點一列看細節。</p>
+    <div class="filters">
+      <select id="r-plat" aria-label="平台"><option value="">全部平台</option></select>
+      <input id="r-cat" type="search" aria-label="篩選標籤或名稱" placeholder="篩選標籤或名稱" style="border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px">
+      <select id="r-sort" aria-label="排序">
+        <option value="total">依綜合分</option><option value="er">依互動率</option><option value="followers">依粉絲數</option><option value="risk">依風險（高到低）</option><option value="cpm">依每千次觀看成本（低到高）</option>
+      </select>
+    </div>
+    <div class="legend" style="margin-bottom:10px">
+      <span><i class="s-fit"></i>契合度</span><span><i class="s-er"></i>互動品質</span><span><i class="s-reach"></i>觸及效率</span><span><i class="s-cost"></i>成本效益</span><span><i class="hatch"></i>風險扣分</span>
+    </div>
+    <div class="rank" id="rank-out"></div>
+  </section>
+
+  <section class="view" id="view-review" hidden>
+    <div id="review-out"></div>
+  </section>
+
+  <section class="view" id="view-youtube" hidden>
+    <h2>YouTube 即時搜尋</h2>
+    <p class="hint" style="margin-bottom:16px">用關鍵字找台灣的 YouTuber，直接從 YouTube Data API 抓數據，勾選後加入 KOL 資料，不需要終端機。</p>
+    <div class="panel">
+      <h3>API key</h3>
+      <p class="hint">key 預設只存在這個分頁的記憶體裡，重新整理就會清除。勾選「記住」會存在這台裝置的瀏覽器，不會同步給任何人；公用電腦請不要勾。建議到 Google Cloud Console 把這把 key 設定為只允許 YouTube Data API v3。</p>
+      <div class="inline" style="margin-top:12px">
+        <input type="password" id="yt-key" aria-label="YouTube API key" placeholder="AIza…" autocomplete="off" style="min-width:280px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px">
+        <button class="btn" id="yt-test">測試連線</button>
+        <label class="inline" style="font-size:14px"><input type="checkbox" id="yt-remember">在這台裝置記住</label>
+      </div>
+      <div class="msg" id="yt-test-msg" role="status"></div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h3>搜尋條件</h3>
+      <div class="yt-form">
+        <div><label for="yt-q">搜尋關鍵字</label><input id="yt-q" type="text" placeholder="例如：汽車用品 開箱"></div>
+        <div><label for="yt-words">相關詞（判斷影片內容）</label><input id="yt-words" type="text" placeholder="汽車、車用、行車記錄器、改裝"></div>
+        <div><label for="yt-negs">排除詞（可留空）</label><input id="yt-negs" type="text" placeholder="玩具、兒歌、模型"></div>
+        <div><label for="yt-label">分類名稱</label><input id="yt-label" type="text" placeholder="留空 = 第一個相關詞"></div>
+        <div><label for="yt-female">受眾女性比例估計（%）</label><input id="yt-female" type="number" min="0" max="100" value="50"></div>
+        <div><label for="yt-age">主要受眾年齡</label><select id="yt-age"><option>18-24</option><option selected>25-34</option><option>35-44</option><option>45+</option></select></div>
+        <div><label for="yt-want">最多找幾位</label><input id="yt-want" type="number" min="1" max="30" value="15"></div>
+        <div><label for="yt-min">最少訂閱數</label><input id="yt-min" type="number" min="0" step="1000" value="10000"></div>
+      </div>
+      <div class="inline" style="margin-top:16px"><button class="btn primary" id="yt-go">搜尋</button><span class="hint">每次搜尋約用 250 單位額度，每天免費 10,000 單位。</span></div>
+      <div class="prog" id="yt-prog" aria-live="polite"></div>
+    </div>
+    <div id="yt-out" style="margin-top:16px"></div>
+  </section>
+
+  <section class="view" id="view-instagram" hidden>
+    <h2>Instagram 抓取</h2>
+    <p class="hint" style="margin-bottom:16px">輸入 IG 帳號清單，系統抓粉絲數和近期 12 篇貼文的數據，自動判斷內容是否相關、產生標籤。Instagram 不開放用關鍵字找創作者，可以先在「YouTube 搜尋」找人，再把他們的 IG 帳號一鍵帶過來。</p>
+    <div class="panel">
+      <h3>1. 連接 Instagram</h3>
+      <p class="hint">貼上 Meta 存取權杖就好，系統會自動找到你的 IG 專業帳號。權杖能讀取你的商家帳號資料，請勿分享給別人；勾選「記住」只會存在這台裝置的瀏覽器。</p>
+      <div class="inline" style="margin-top:12px">
+        <input type="password" id="ig-token" aria-label="Meta 存取權杖" placeholder="EAA…" autocomplete="off" style="min-width:280px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px">
+        <button class="btn" id="ig-connect">連線</button>
+        <label class="inline" style="font-size:14px"><input type="checkbox" id="ig-remember">在這台裝置記住</label>
+      </div>
+      <div class="inline" style="margin-top:12px" hidden><label for="ig-acct" class="hint">使用的 IG 帳號</label><select id="ig-acct" style="border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px"></select></div>
+      <div class="msg" id="ig-conn-msg" role="status"></div>
+      <div class="hint" id="ig-quota" aria-live="polite" style="margin-top:8px"></div>
+      <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">還沒有權杖，或權杖過期了？（點開看取得方式）</summary>
+        <ol class="ex" style="line-height:1.8">
+          <li>打開 <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">Graph API 測試工具</a>，「Meta 應用程式」選你們的 App，「用戶或粉絲專頁」選「用戶權杖」。</li>
+          <li>權限要有：<code>pages_show_list</code>、<code>business_management</code>、<code>instagram_basic</code>、<code>instagram_manage_insights</code>、<code>pages_read_engagement</code>。</li>
+          <li>按「Generate Access Token」，授權時選「所有粉絲專頁和 Instagram 帳號」。</li>
+          <li>點權杖左邊的 ⓘ →「在存取權杖工具中開啟」→ 最下面按「延伸存取權杖」，複製新的那串（60 天有效），貼到上面的欄位。</li>
+        </ol>
+      </details>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h3>AI 助手（Gemini 免費版，選用）</h3>
+      <p class="hint">連上之後可以讓 AI 推薦候選創作者，並在每次抓取或擴散後，自動幫帳號分類、判斷是不是品牌、評估跟需求的相關度。API key 到 <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a> 免費申請。免費版送出的內容可能被 Google 用來改進產品，這裡只會送出公開的 IG 資料。</p>
+      <div class="inline" style="margin-top:12px">
+        <input type="password" id="gm-key" aria-label="Gemini API key" placeholder="AIza…" autocomplete="off" style="min-width:280px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px">
+        <button class="btn" id="gm-connect">連線</button>
+        <label class="inline" style="font-size:14px"><input type="checkbox" id="gm-remember">在這台裝置記住</label>
+      </div>
+      <div class="inline" style="margin-top:12px" hidden><label for="gm-model" class="hint">使用的模型</label><select id="gm-model" style="border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px"></select></div>
+      <div class="yt-form" style="margin-top:12px">
+        <div class="wide"><label for="gm-need">想找什麼樣的創作者？（用一句話描述）</label><input id="gm-need" type="text" placeholder="例如：台灣的汽車改裝創作者，主要經營 IG，粉絲 1 萬到 30 萬"></div>
+        <div><label for="gm-n">請 AI 提名幾位</label><input id="gm-n" type="number" min="5" max="50" value="30"></div>
+      </div>
+      <div class="inline" style="margin-top:12px"><button class="btn primary" id="gm-go" disabled>AI 推薦候選人並驗證</button>
+        <label class="inline" style="font-size:14px"><input type="checkbox" id="gm-auto" checked>抓取和擴散後，用 AI 分類與判斷品牌</label></div>
+      <div class="msg" id="gm-msg" role="status"></div>
+      <p class="note">流程：AI 只提名「人」，帳號依序從候選人資料庫、Wikidata 查證，都查不到才用 AI 推測並核對名字，結果會標出來源。你勾選加入的創作者會自動存進候選人資料庫，系統越用越準。AI 只能根據它原本知道的資料推薦，很新或很小的創作者它可能不知道，也可能記錯帳號；記錯的帳號會在 Instagram 驗證時被排除，不會混進資料。</p>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h3>2. 要查詢的帳號</h3>
+      <div class="inline" style="margin-bottom:12px"><label for="ig-pool" class="hint">從候選人資料庫載入</label>
+        <select id="ig-pool" style="border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px"></select>
+        <button class="btn small" id="ig-pool-load">載入</button>
+        <span class="hint">資料庫來自網紅排行網站與媒體報導整理的真實帳號，比 AI 猜的可靠</span></div>
+      <div class="yt-form">
+        <div class="wide"><label for="ig-list">IG 帳號（一行一個，可以貼 @帳號 或 IG 網址）</label><textarea id="ig-list" style="min-height:110px;font-family:inherit;font-size:14px" placeholder="@someone&#10;https://www.instagram.com/another/"></textarea></div>
+        <div><label for="ig-words">相關詞（可留空，留空就不篩選）</label><input id="ig-words" type="text" placeholder="汽車、車用、改裝"></div>
+        <div><label for="ig-negs">排除詞（可留空）</label><input id="ig-negs" type="text" placeholder="玩具、模型"></div>
+        <div><label for="ig-label">分類名稱</label><input id="ig-label" type="text" placeholder="留空 = 第一個相關詞"></div>
+        <div><label for="ig-female">受眾女性比例估計（%）</label><input id="ig-female" type="number" min="0" max="100" value="50"></div>
+        <div><label for="ig-age">主要受眾年齡</label><select id="ig-age"><option>18-24</option><option selected>25-34</option><option>35-44</option><option>45+</option></select></div>
+        <div><label for="ig-minf">粉絲數下限</label><input id="ig-minf" type="number" min="0" step="1000" value="10000"></div>
+        <div><label for="ig-maxf">粉絲數上限（可留空）</label><input id="ig-maxf" type="number" min="0" step="10000" placeholder="不限"></div>
+        <div><label class="inline" style="margin-top:24px;font-size:14px;color:var(--ink)"><input type="checkbox" id="ig-tw" checked>只要台灣創作者</label></div>
+      </div>
+      <p class="hint" style="margin-top:8px">粉絲數和地區條件會套用在 AI 推薦和擴散找人；你自己貼的清單不會被刪掉，只會標記並取消勾選。</p>
+      <div class="inline" style="margin-top:16px"><button class="btn primary" id="ig-go" disabled>抓取清單上的帳號</button><span class="hint">一次最多 50 個帳號。只能查商業或創作者帳號。</span></div>
+      <div class="panel" style="margin-top:16px;background:var(--sunk);border:0">
+        <h3 style="margin-bottom:4px">找更多人：拉出種子標註過的所有帳號，並自動分類</h3>
+        <p class="hint">「抓取」只會查清單上的帳號；要找<strong>新的人</strong>請按這裡。系統把清單上的帳號當「種子」，讀他們最近的貼文，找出被 @ 標註的其他帳號，排除公司、品牌、店家和本人的分身帳號，剩下的創作者依貼文內容<strong>自動分類</strong>（美妝、美食、親子、搞笑娛樂等）。相關詞可留空；有填的話，內容相關的人排前面並預設勾選。</p>
+        <div class="inline" style="margin-top:12px"><label for="ig-max" class="hint">最多檢查幾個被標註的帳號</label><input id="ig-max" type="number" min="5" max="60" value="30" style="width:80px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px"><button class="btn" id="ig-snow" disabled>開始擴散</button></div>
+        <p class="hint" style="margin-top:8px">Instagram 每小時大約只能查 200 個帳號，種子最多取 15 個。</p>
+      </div>
+      <div class="prog" id="ig-prog" aria-live="polite"></div>
+    </div>
+    <div id="ig-out" style="margin-top:16px"></div>
+  </section>
+
+  <section class="view" id="view-data" hidden>
+    <div class="panel" style="margin-bottom:20px">
+      <h3>雲端同步（多台裝置自動同步）</h3>
+      <p class="hint">貼上 GitHub 權杖後，資料會自動存到你 GitHub 帳號裡的一個<strong>私人 Gist</strong>。電腦、iPad 貼同一把權杖，就會自動同步：每次修改幾秒內上傳，切回網頁時自動載入最新資料。權杖只用來讀寫這份資料，勾選「記住」只存在這台裝置。</p>
+      <div class="inline" style="margin-top:12px">
+        <input type="password" id="gh-token" aria-label="GitHub 權杖" placeholder="ghp_… 或 github_pat_…" autocomplete="off" style="min-width:280px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px">
+        <button class="btn primary" id="gh-connect">連線並同步</button>
+        <label class="inline" style="font-size:14px"><input type="checkbox" id="gh-remember">在這台裝置記住</label>
+        <button class="btn small" id="gh-off" hidden>停止同步</button>
+      </div>
+      <div class="msg" id="gh-msg" role="status"></div>
+      <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">怎麼取得 GitHub 權杖？（點開看步驟）</summary>
+        <ol class="ex" style="line-height:1.8">
+          <li>登入 GitHub，打開 <a href="https://github.com/settings/tokens/new?scopes=gist&description=KOL%20system%20sync" target="_blank" rel="noopener">建立權杖的頁面</a>（已自動勾好 gist 權限）。</li>
+          <li>「Expiration」選到期末之後的日期，例如 90 天。</li>
+          <li>確認只勾了 <code>gist</code>，其他都不要勾，拉到最下面按「Generate token」。</li>
+          <li>複製那串 <code>ghp_</code> 開頭的權杖貼到上面。這串只會顯示一次，可以存在自己的備忘錄。</li>
+        </ol>
+      </details>
+    </div>
+    <div id="data-out"></div>
+  </section>
+  <section class="view" id="view-analysis" hidden>
+    <h2 id="an-title">資料分析</h2>
+    <p class="hint" style="margin-bottom:16px">把目前名單依分類或平台分組，算平均值畫成長條圖，看哪一類 KOL 比較划算。名單改變時會自動更新。</p>
+    <div class="panel">
+      <div class="inline x-row">
+        <div class="x-seg" id="an-by"><button data-v="category" class="on">依分類</button><button data-v="platform">依平台</button></div>
+        <div class="x-seg" id="an-m"><button data-v="cpm" class="on">平均 CPM</button><button data-v="er">平均互動率</button><button data-v="reach">觀看÷粉絲</button><button data-v="n">人數</button></div>
+      </div>
+      <p class="hint" id="an-hint" style="margin:16px 0 10px"></p>
+      <div class="x-bars" id="an-bars"></div>
+      <p class="hint" style="margin-top:12px">CPM＝報價 ÷ 平均觀看 × 1,000，越低越划算。各平台的互動率正常水準不同，跨平台比較時要注意。</p>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h3>分類 × 平台的平均 CPM</h3>
+      <p class="hint" style="margin-bottom:10px">顏色越深代表越貴；空白是這個組合沒有 KOL。</p>
+      <div class="x-scroll"><table class="x-heat" id="an-heat"></table></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-ml" hidden>
+    <h2 id="ml-title">機器學習預測</h2>
+    <p class="hint" style="margin-bottom:16px">用線性迴歸從「粉絲數、互動率、平台」預測平均觀看數，再用「粉絲數、平均觀看、平台」預測報價。資料切成 80% 訓練、20% 測試，用模型沒看過的測試資料檢查準不準。名單改變時會重新訓練。</p>
+    <div class="x-kpis" id="ml-kpis"></div>
+    <div class="x-two" style="margin-top:16px">
+      <div class="panel">
+        <h3>預測值與實際值（對數座標）</h3>
+        <p class="hint">點越靠近斜線越準。空心圓是測試資料。滑過圓點看是誰。</p>
+        <div class="x-seg" id="ml-pick" style="margin-top:10px"><button data-v="views" class="on">觀看數模型</button><button data-v="price">報價模型</button></div>
+        <svg id="ml-scatter" style="width:100%;height:340px;display:block;margin-top:10px"></svg>
+        <div class="inline hint" id="ml-legend" style="gap:14px"></div>
+      </div>
+      <div class="panel">
+        <h3>試算一位新的 KOL</h3>
+        <p class="hint" style="margin-bottom:12px">輸入數字，看模型預測的觀看數和報價，跟原本的固定公式比較。</p>
+        <div class="x-form">
+          <div><label for="ml-plat">平台</label><select id="ml-plat"><option value="IG">Instagram</option><option value="YouTube">YouTube</option><option value="TikTok">TikTok</option><option value="X">X</option></select></div>
+          <div><label for="ml-f">粉絲數</label><input id="ml-f" type="number" value="80000" min="1000"></div>
+          <div><label for="ml-er">互動率（%）</label><input id="ml-er" type="number" value="3" step="0.1" min="0"></div>
+        </div>
+        <div class="x-kpis" id="ml-out" style="margin-top:14px"></div>
+        <p class="hint" id="ml-note" style="margin-top:10px"></p>
+        <h3 style="margin-top:20px">模型係數</h3>
+        <div id="ml-coef" class="hint" style="margin-top:6px"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-api" hidden>
+    <h2>API 設定</h2>
+    <p class="hint" style="margin-bottom:16px">三種金鑰都在這裡輸入。填好後，「YouTube 搜尋」和「Instagram 抓取」分頁會直接使用，不用再填一次。</p>
+    <div class="panel" id="api-env"></div>
+    <div class="x-api" style="margin-top:16px">
+      <div class="panel">
+        <h3>YouTube Data API key</h3>
+        <p class="hint">到 Google Cloud Console 啟用 YouTube Data API v3，建立 API 金鑰。每天免費 10,000 單位，搜尋一次約用 250 單位。</p>
+        <div class="inline" style="margin-top:12px"><input type="password" id="api-yt" placeholder="AIza…" autocomplete="off" class="x-key"><button class="btn" data-show="api-yt">顯示</button></div>
+        <div class="inline" style="margin-top:10px"><button class="btn primary" id="api-yt-test">儲存並測試</button><label class="inline" style="font-size:14px"><input type="checkbox" id="api-yt-rem">在這台裝置記住</label></div>
+        <div class="msg" id="api-yt-msg" role="status"></div>
+      </div>
+      <div class="panel">
+        <h3>Instagram（Meta 存取權杖）</h3>
+        <p class="hint">用 Graph API 測試工具產生，要連結 IG 專業帳號，並延長成 60 天版本。詳細步驟在「Instagram 抓取」分頁。</p>
+        <div class="inline" style="margin-top:12px"><input type="password" id="api-ig" placeholder="EAA…" autocomplete="off" class="x-key"><button class="btn" data-show="api-ig">顯示</button></div>
+        <div class="inline" style="margin-top:10px"><button class="btn primary" id="api-ig-test">儲存並連線</button><label class="inline" style="font-size:14px"><input type="checkbox" id="api-ig-rem">在這台裝置記住</label></div>
+        <div class="msg" id="api-ig-msg" role="status"></div>
+      </div>
+      <div class="panel">
+        <h3>Gemini API key（AI 助手，選用）</h3>
+        <p class="hint">到 Google AI Studio 免費申請。連上後，「Instagram 抓取」分頁的 AI 助手可以推薦候選人、幫帳號分類。</p>
+        <div class="inline" style="margin-top:12px"><input type="password" id="api-gm" placeholder="AIza…" autocomplete="off" class="x-key"><button class="btn" data-show="api-gm">顯示</button></div>
+        <div class="inline" style="margin-top:10px"><button class="btn primary" id="api-gm-test">儲存並連線</button><label class="inline" style="font-size:14px"><input type="checkbox" id="api-gm-rem">在這台裝置記住</label></div>
+        <div class="msg" id="api-gm-msg" role="status"></div>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:16px">金鑰只存在這個瀏覽器：沒勾「記住」的話，重新整理就清除；勾了會存在這台裝置，不會傳給任何人。公用電腦請不要勾。</p>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+const PRISTINE_HTML='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+/* ---------- constants ---------- */
+const PLATFORMS=['IG','YouTube','TikTok','X'];
+const PLAT_LABEL={IG:'Instagram',YouTube:'YouTube',TikTok:'TikTok',X:'X'};
+const BENCH={
+  IG:{er:.02,reach:.25,cpm:600,ctr:.015},
+  YouTube:{er:.015,reach:.15,cpm:450,ctr:.02},
+  TikTok:{er:.05,reach:.6,cpm:300,ctr:.01},
+  X:{er:.005,reach:.1,cpm:400,ctr:.01}
+};
+const CAT_TAGS={'美妝保養':['美妝','保養','彩妝'],'時尚穿搭':['穿搭','時尚','服飾'],'運動健身':['健身','運動','重訓'],'美食':['美食','餐廳','料理'],'3C科技':['3C','科技','開箱'],'旅遊':['旅遊','旅行','景點'],'生活風格':['生活','居家','選物'],'遊戲':['遊戲','手遊','實況']};
+const splitTags=t=>String(t||'').split(/[;；,，、\/|\s]+/).map(x=>x.trim()).filter(Boolean);
+const AGES=['18-24','25-34','35-44','45+'];
+const GOALS={
+  exposure:{label:'曝光',w:{fit:.25,er:.15,reach:.35,cost:.25}},
+  engage:{label:'互動',w:{fit:.25,er:.45,reach:.15,cost:.15}},
+  convert:{label:'轉換',w:{fit:.45,er:.25,reach:.10,cost:.20}}
+};
+const PART_LABEL={fit:'契合度',er:'互動品質',reach:'觸及效率',cost:'成本效益'};
+const FIELDS=['name','handle','platform','category','tags','followers','avg_views','avg_likes','avg_comments','posts_30d','growth_30d','price','female_pct','main_age','source','ig'];
+
+const SAMPLE_KOLS=[
+ ["小鹿的保養日記", "deer.skincare", "IG", "美妝保養", 86000, 24000, 2600, 180, 14, 2.1, 18000, 88, "18-24", ["美妝", "保養", "彩妝"]],
+ ["Mina 穿搭筆記", "mina.ootd", "IG", "時尚穿搭", 152000, 41000, 3900, 210, 18, 1.5, 28000, 81, "25-34", ["穿搭", "時尚", "服飾"]],
+ ["阿哲練起來", "zhe.trains", "IG", "運動健身", 64000, 21000, 2400, 260, 16, 3.2, 12000, 35, "18-24", ["健身", "運動", "重訓"]],
+ ["胖胖吃台北", "chubby.eats.tpe", "IG", "美食", 210000, 52000, 4100, 380, 22, 0.8, 35000, 62, "25-34", ["美食", "餐廳", "料理"]],
+ ["Lumi 生活選物", "lumi.living", "IG", "生活風格", 98000, 15000, 650, 12, 9, 34, 16000, 74, "25-34", ["生活", "居家", "選物"]],
+ ["Vivi 美妝實驗室", "vivi.beautylab", "IG", "美妝保養", 320000, 30000, 1100, 4, 12, 6, 45000, 85, "18-24", ["美妝", "保養", "彩妝"]],
+ ["小島旅行中", "island.wander", "IG", "旅遊", 45000, 16000, 2100, 140, 10, 2.8, 8000, 66, "25-34", ["旅遊", "旅行", "景點"]],
+ ["Kai 的 3C 桌面", "kai.desksetup", "IG", "3C科技", 38000, 12000, 1300, 160, 8, 2, 7000, 18, "25-34", ["3C", "科技", "開箱"]],
+ ["科技宅阿翔", "axiang.tech", "YouTube", "3C科技", 420000, 95000, 4200, 680, 6, 1.1, 90000, 15, "25-34", ["3C", "科技", "開箱"]],
+ ["Joanne 好好吃", "joanne.eats", "YouTube", "美食", 280000, 70000, 3100, 420, 8, 0.9, 60000, 58, "25-34", ["美食", "餐廳", "料理"]],
+ ["一起動吧 Coach Ivy", "coachivy", "YouTube", "運動健身", 160000, 48000, 2600, 510, 10, 2.4, 38000, 72, "25-34", ["健身", "運動", "重訓"]],
+ ["我們去流浪", "wewander.tw", "YouTube", "旅遊", 350000, 120000, 5200, 900, 4, 1.3, 85000, 55, "25-34", ["旅遊", "旅行", "景點"]],
+ ["美妝課代表 Erin", "erin.makeup", "YouTube", "美妝保養", 510000, 85000, 3800, 520, 5, 0.4, 120000, 90, "18-24", ["美妝", "保養", "彩妝"]],
+ ["遊戲王小寬", "kuan.plays", "YouTube", "遊戲", 230000, 60000, 3500, 900, 14, 1.8, 45000, 20, "18-24", ["遊戲", "手遊", "實況"]],
+ ["慢生活頻道", "slowlife.ch", "YouTube", "生活風格", 90000, 9000, 300, 40, 1, 0.2, 25000, 68, "35-44", ["生活", "居家", "選物"]],
+ ["小魚吃什麼", "fishy.eats", "TikTok", "美食", 380000, 260000, 18000, 600, 26, 4.5, 40000, 57, "18-24", ["美食", "餐廳", "料理"]],
+ ["Ray 健身挑戰", "ray.fitchallenge", "TikTok", "運動健身", 520000, 300000, 31000, 1100, 30, 3.8, 55000, 40, "18-24", ["健身", "運動", "重訓"]],
+ ["甜甜妝容", "sweet.makeup.tt", "TikTok", "美妝保養", 270000, 150000, 13500, 420, 22, 5, 30000, 87, "18-24", ["美妝", "保養", "彩妝"]],
+ ["穿搭小隊長", "ootd.captain", "TikTok", "時尚穿搭", 190000, 80000, 45000, 2000, 20, 9, 22000, 79, "18-24", ["穿搭", "時尚", "服飾"]],
+ ["3C 開箱一分鐘", "unbox.60s", "TikTok", "3C科技", 150000, 95000, 6200, 380, 18, 6.2, 18000, 22, "18-24", ["3C", "科技", "開箱"]],
+ ["旅人阿 Ben", "ben.travels.tt", "TikTok", "旅遊", 95000, 70000, 5800, 260, 12, 3.1, 12000, 52, "25-34", ["旅遊", "旅行", "景點"]],
+ ["爆紅生活家", "viral.home", "TikTok", "生活風格", 600000, 40000, 2800, 30, 15, 41, 50000, 70, "18-24", ["生活", "居家", "選物"]],
+ ["科技評論 Leo", "leo_techtalk", "X", "3C科技", 85000, 12000, 420, 60, 60, 0.6, 10000, 20, "25-34", ["3C", "科技", "開箱"]],
+ ["遊戲情報站", "gamenews_tw", "X", "遊戲", 140000, 20000, 900, 110, 90, 1.2, 12000, 25, "18-24", ["遊戲", "手遊", "實況"]],
+ ["吃貨日常", "foodie_daily_x", "X", "美食", 42000, 6000, 210, 25, 40, 0.9, 4000, 55, "25-34", ["美食", "餐廳", "料理"]],
+ ["時尚觀察者", "fashion_watch", "X", "時尚穿搭", 60000, 7000, 260, 30, 45, 1, 6000, 70, "25-34", ["穿搭", "時尚", "服飾"]],
+ ["美妝話題王", "beauty_buzz", "X", "美妝保養", 75000, 9000, 380, 70, 50, 2, 8000, 78, "18-24", ["美妝", "保養", "彩妝"]],
+ ["運動數據控", "sportsdata_x", "X", "運動健身", 33000, 5000, 160, 22, 35, 1.5, 3500, 30, "25-34", ["健身", "運動", "重訓"]],
+ ["物理治療師阿傑", "pt.ajie", "YouTube", "運動保健", 180000, 52000, 2600, 420, 6, 1.6, 42000, 52, "25-34", ["物理治療", "復健", "運動傷害", "肩頸", "痠痛"]],
+ ["伸展瑜珈 Amy", "amy.stretch", "IG", "運動保健", 72000, 19000, 2100, 150, 15, 2.2, 11000, 86, "25-34", ["瑜珈", "伸展", "痠痛", "健身", "上班族"]],
+ ["小宅改造王", "reno.xiaozhai", "YouTube", "居家改造", 260000, 36800, 5860, 441, 7, 4, 75000, 62, "25-34", ["居家", "改造", "裝潢", "收納", "租屋"]],
+ ["租屋族變身計畫", "rent.makeover", "IG", "居家改造", 88000, 32200, 3000, 226, 22, 2.6, 22000, 78, "25-34", ["居家", "改造", "租屋", "收納", "佈置"]],
+ ["老屋翻新日記", "oldhouse.reno", "YouTube", "居家改造", 150000, 37700, 4200, 316, 22, 2.2, 52000, 58, "35-44", ["老屋", "翻新", "裝潢", "居家"]],
+ ["收納控小薇", "wei.organize", "IG", "居家改造", 120000, 18800, 2280, 172, 7, 2.2, 27000, 90, "25-34", ["收納", "整理", "居家", "斷捨離"]],
+ ["DIY 木工阿凱", "kai.diywood", "YouTube", "居家改造", 95000, 25300, 2500, 188, 10, 2, 35000, 22, "25-34", ["DIY", "木工", "家具", "改造"]],
+ ["小坪數設計師", "small.space.tw", "TikTok", "居家改造", 210000, 105400, 23420, 1763, 16, 4.5, 20000, 70, "25-34", ["小坪數", "設計", "居家", "改造"]],
+ ["佈置小物誌", "decor.notes", "IG", "居家改造", 54000, 14900, 1020, 77, 21, 2.6, 15000, 85, "18-24", ["佈置", "居家", "選物", "改造"]],
+ ["裝潢避雷針", "reno.warning", "X", "居家改造", 47000, 4800, 260, 20, 22, 1.6, 5000, 48, "35-44", ["裝潢", "避雷", "居家", "改造"]],
+ ["寵物日常 Momo", "momo.petlife", "IG", "寵物", 135000, 47800, 3650, 275, 6, 2, 32000, 76, "25-34", ["寵物", "貓", "狗", "日常"]],
+ ["毛孩訓練師", "dog.trainer.tw", "YouTube", "寵物", 110000, 24800, 2470, 186, 20, 3.7, 30000, 64, "25-34", ["寵物", "狗", "訓練"]],
+ ["貓奴日記", "catslave.diary", "TikTok", "寵物", 340000, 258100, 34990, 2634, 20, 1.4, 31000, 72, "18-24", ["寵物", "貓", "日常"]],
+ ["親子生活 Cindy", "cindy.momlife", "IG", "親子育兒", 92000, 23400, 3920, 295, 20, 3.7, 24000, 95, "25-34", ["親子", "育兒", "媽媽"]],
+ ["奶爸帶娃日常", "dad.diary.tw", "YouTube", "親子育兒", 130000, 29100, 3630, 273, 20, 4, 47000, 55, "25-34", ["親子", "育兒", "爸爸"]],
+ ["理財小白學長", "finance.senpai", "YouTube", "理財", 310000, 42900, 7750, 584, 19, 4, 86000, 35, "25-34", ["理財", "投資", "存錢", "ETF"]],
+ ["存錢日記", "save.money.diary", "IG", "理財", 76000, 27000, 1530, 115, 19, 3.3, 23000, 68, "25-34", ["理財", "存錢", "記帳"]],
+ ["投資隨筆", "invest_notes", "X", "理財", 64000, 11200, 750, 57, 16, 3.1, 5000, 28, "25-34", ["投資", "股票", "ETF"]],
+ ["咖啡職人 Eric", "eric.coffee", "IG", "咖啡茶飲", 58000, 13200, 2270, 170, 19, 3.7, 17000, 60, "25-34", ["咖啡", "手沖", "器具"]],
+ ["手搖飲評鑑", "drink.review", "TikTok", "咖啡茶飲", 290000, 153400, 16230, 1222, 4, 0.4, 32000, 66, "18-24", ["手搖飲", "飲料", "評比"]],
+ ["露營小隊長", "camp.captain", "YouTube", "戶外露營", 240000, 57100, 5880, 443, 20, 4.2, 68000, 45, "25-34", ["露營", "戶外", "裝備"]],
+ ["登山好朋友", "hike.buddy", "IG", "戶外露營", 83000, 19900, 1850, 139, 18, 2.4, 24000, 50, "25-34", ["登山", "健行", "戶外"]],
+ ["單車環島日誌", "bike.taiwan", "YouTube", "戶外露營", 98000, 26300, 2820, 212, 5, 3.8, 34000, 30, "25-34", ["單車", "環島", "戶外"]],
+ ["車迷阿龍", "long.cars", "YouTube", "汽車用品", 370000, 65500, 11480, 864, 20, 1.4, 85000, 12, "35-44", ["汽車", "改裝", "行車記錄器"]],
+ ["機車通勤族", "moto.commuter", "IG", "汽車用品", 69000, 25700, 1510, 113, 19, 4.2, 19000, 25, "25-34", ["機車", "通勤", "配件"]],
+ ["手機攝影教室", "phone.photo.lab", "IG", "3C科技", 125000, 38500, 5240, 395, 10, 3.4, 29000, 58, "18-24", ["攝影", "手機", "教學"]],
+ ["電競玩家 Jin", "jin.esports", "TikTok", "遊戲", 410000, 218800, 30010, 2259, 4, 2.2, 30000, 18, "18-24", ["電競", "遊戲", "實況"]],
+ ["手遊攻略站", "mobilegame_tips", "X", "遊戲", 118000, 15500, 1260, 95, 10, 1.3, 8000, 30, "18-24", ["手遊", "攻略", "遊戲"]],
+ ["平價保養實測", "budget.skincare", "TikTok", "美妝保養", 230000, 146600, 21690, 1632, 24, 1.8, 28000, 89, "18-24", ["保養", "平價", "實測"]],
+ ["日系穿搭研究", "jp.style.lab", "IG", "時尚穿搭", 101000, 15900, 3560, 268, 19, 3.2, 27000, 83, "25-34", ["穿搭", "日系", "時尚"]],
+ ["早午餐地圖", "brunch.map.tw", "IG", "美食", 175000, 65700, 5590, 421, 8, 4.3, 41000, 74, "25-34", ["早午餐", "美食", "咖啡廳"]],
+ ["夜市小吃王", "nightmarket.king", "TikTok", "美食", 450000, 343600, 34670, 2610, 9, 4.2, 34000, 52, "18-24", ["夜市", "小吃", "美食"]],
+ ["日本自由行筆記", "japan.free.trip", "YouTube", "旅遊", 290000, 75700, 8990, 677, 17, 1.9, 75000, 67, "25-34", ["日本", "旅遊", "自由行"]],
+ ["背包客阿宏", "backpack.hong", "IG", "旅遊", 72000, 13700, 2830, 213, 7, 1.9, 19000, 44, "25-34", ["背包", "旅遊", "省錢"]],
+ ["職場生存術", "work.survival", "YouTube", "職涯成長", 205000, 27300, 6010, 453, 4, 0.4, 65000, 50, "25-34", ["職場", "面試", "履歷"]],
+ ["讀書心得 Joy", "joy.books", "IG", "職涯成長", 66000, 17600, 2360, 178, 7, 2.4, 18000, 82, "25-34", ["閱讀", "書單", "成長"]]
+].map((r,i)=>({id:'s'+(i+1),name:r[0],handle:r[1],platform:r[2],category:r[3],tags:r[13]||CAT_TAGS[r[3]]||[r[3]],followers:r[4],avg_views:r[5],avg_likes:r[6],avg_comments:r[7],posts_30d:r[8],growth_30d:r[9],price:r[10],female_pct:r[11],main_age:r[12],source:'範例資料'}));
+
+const DEFAULT_BRIEF={budget:150000,goal:'convert',keywords:'美妝、保養',gender:'female',age:'18-24',platforms:['IG','YouTube','TikTok','X'],cvr:3,aov:1290,maxKol:6,excludeHigh:true};
+const freshCalib=()=>({IG:{views:1,ctr:1,cvr:1},YouTube:{views:1,ctr:1,cvr:1},TikTok:{views:1,ctr:1,cvr:1},X:{views:1,ctr:1,cvr:1}});
+
+let state={kols:SAMPLE_KOLS.map(k=>({...k})),campaigns:[],calib:freshCalib(),calibHistory:[{v:1,date:today(),note:'初始模型（未校正）',calib:freshCalib()}],brief:{...DEFAULT_BRIEF},removed:[]};
+const kolKey=x=>x.platform+'|'+String(x.handle||x.name||'').toLowerCase();
+
+/* ---------- helpers ---------- */
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+const clamp=(x,a=0,b=100)=>Math.max(a,Math.min(b,x));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmt(n){if(!isFinite(n))return '—';return Math.round(n).toLocaleString('zh-TW')}
+function fmtW(n){if(!isFinite(n))return '—';const a=Math.abs(n);if(a>=1e8)return (n/1e8).toFixed(1).replace(/\.0$/,'')+' 億';if(a>=1e4)return (n/1e4).toFixed(1).replace(/\.0$/,'')+' 萬';return Math.round(n).toLocaleString('zh-TW')}
+function pct(x,d=1){if(!isFinite(x))return '—';return (x*100).toFixed(d)+'%'}
+function uid(){return Math.random().toString(36).slice(2,10)}
+let toastT;function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),2200)}
+
+/* ---------- model ---------- */
+function metrics(k){
+  const b=BENCH[k.platform]||BENCH.IG;
+  const er=k.followers>0?(k.avg_likes+k.avg_comments)/k.followers:0;
+  const reach=k.followers>0?k.avg_views/k.followers:0;
+  const cpm=k.avg_views>0?k.price/k.avg_views*1000:Infinity;
+  const cl=k.avg_likes>0?k.avg_comments/k.avg_likes:0;
+  const flags=[];
+  if(er<b.er*.25)flags.push({p:35,t:`互動率只有平台水準的 ${Math.round(er/b.er*100)}%，可能有大量不活躍或假粉絲`});
+  if(er>b.er*4)flags.push({p:20,t:`互動率是平台水準的 ${(er/b.er).toFixed(1)} 倍，建議檢查是否有刷互動`});
+  if(k.growth_30d>25&&er<b.er*.6)flags.push({p:30,t:`近 30 天粉絲成長 ${k.growth_30d}%，但互動沒有跟上`});
+  if(k.avg_likes>0&&cl<.005)flags.push({p:20,t:`留言數不到按讚數的 0.5%，按讚可能來自機器帳號`});
+  if(k.posts_30d<2)flags.push({p:15,t:`近 30 天只發了 ${k.posts_30d} 篇，帳號不太活躍`});
+  const risk=Math.min(100,flags.reduce((s,f)=>s+f.p,0));
+  return {er,reach,cpm,cl,flags,risk,level:risk>=45?'high':risk>=20?'mid':'low'};
+}
+const RISK_LABEL={low:'低風險',mid:'中風險',high:'高風險'};
+function fitOf(k,br){
+  const kws=splitTags(br.keywords);
+  const terms=[...(k.tags||[]),k.category||'',k.name||''].map(x=>String(x).toLowerCase()).filter(Boolean);
+  const matched=kws.filter(w=>{const q=w.toLowerCase();return terms.some(t=>t.includes(q)||(t.length>=2&&q.includes(t)&&t.length/q.length>=.6))});
+  let cat=kws.length?(matched.length?Math.round(60*(.5+.5*matched.length/kws.length)):0):40;
+  let g=20;
+  if(br.gender==='female')g=20*Math.max(0,1-Math.abs(80-k.female_pct)/60);
+  if(br.gender==='male')g=20*Math.max(0,1-Math.abs(20-k.female_pct)/60);
+  let a=20;
+  if(br.age!=='all'){const i=AGES.indexOf(br.age),j=AGES.indexOf(k.main_age);a=i===j?20:(j>=0&&Math.abs(i-j)===1?10:0)}
+  return {total:Math.round(cat+g+a),cat,g,a,matched,kwCount:kws.length};
+}
+function predict(k,br,fit){
+  const c=state.calib[k.platform]||{views:1,ctr:1,cvr:1};const b=BENCH[k.platform]||BENCH.IG;
+  const base={imp:k.avg_views,ctr:b.ctr*(.5+fit/100),cvr:br.cvr/100};
+  const imp=base.imp*c.views,clicks=imp*base.ctr*c.ctr,conv=clicks*base.cvr*c.cvr,revenue=conv*br.aov;
+  const roi=k.price>0?(revenue-k.price)/k.price:0;
+  const eng=(k.avg_likes+k.avg_comments)*c.views;
+  return {base,imp,clicks,conv,revenue,roi,eng};
+}
+function evaluate(k,br){
+  const m=metrics(k),b=BENCH[k.platform]||BENCH.IG,f=fitOf(k,br);
+  const s={fit:f.total,er:clamp(50*m.er/b.er),reach:clamp(50*m.reach/b.reach),cost:isFinite(m.cpm)?clamp(50*b.cpm/m.cpm):0};
+  if(m.er>b.er*4)s.er=Math.min(s.er,70);
+  const w=GOALS[br.goal].w,parts={};let sum=0;
+  for(const key in w){parts[key]=w[key]*s[key];sum+=parts[key]}
+  const penalty=Math.min(sum,m.risk*.5),total=Math.max(0,sum-penalty);
+  return {k,m,f,s,w,parts,sum,penalty,total,p:predict(k,br,f.total)};
+}
+function recommend(br){
+  const all=state.kols.filter(k=>br.platforms.includes(k.platform)).map(k=>evaluate(k,br));
+  const pool=all.filter(e=>e.f.cat>0&&e.k.price<=br.budget&&!(br.excludeHigh&&e.m.level==='high'));
+  const obj=e=>br.goal==='exposure'?e.p.imp:br.goal==='engage'?e.p.eng:e.p.conv;
+  pool.forEach(e=>e.value=obj(e)/Math.max(1,e.k.price)*(e.total/100));
+  pool.sort((a,b)=>b.value-a.value);
+  let left=br.budget;const picked=[];
+  for(const e of pool){if(picked.length>=br.maxKol)break;if(e.k.price<=left&&e.total>=35){picked.push(e);left-=e.k.price}}
+  picked.sort((a,b)=>b.total-a.total);
+  const riskyOut=br.excludeHigh?all.filter(e=>e.f.cat>0&&e.m.level==='high'):[];
+  return {picked,left,all,riskyOut};
+}
+function reasons(e,br){
+  const r=[],b=BENCH[e.k.platform];
+  if(e.f.matched.length)r.push(`內容標籤符合需求：${e.f.matched.join('、')}${e.f.matched.length<e.f.kwCount?`（${e.f.matched.length}/${e.f.kwCount}）`:''}`);
+  const erx=e.m.er/b.er;if(erx>=1.2)r.push(`互動率 ${pct(e.m.er)}，是 ${PLAT_LABEL[e.k.platform]} 平均的 ${erx.toFixed(1)} 倍`);
+  if(e.m.reach/b.reach>=1.2)r.push(`平均觀看達粉絲數的 ${pct(e.m.reach,0)}`);
+  if(isFinite(e.m.cpm)&&e.m.cpm<b.cpm*.85)r.push(`每千次觀看 NT$${fmt(e.m.cpm)}，低於平台基準 NT$${b.cpm}`);
+  if(br.gender!=='all'&&e.f.g>=16)r.push(`受眾性別接近目標（女性約 ${e.k.female_pct}%）`);
+  const w=[];
+  e.m.flags.forEach(f=>w.push(f.t));
+  if(isFinite(e.m.cpm)&&e.m.cpm>b.cpm*1.5)w.push(`報價偏高：每千次觀看 NT$${fmt(e.m.cpm)}`);
+  return {good:r.slice(0,3),bad:w.slice(0,2)};
+}
+
+/* ---------- storage ---------- */
+const LS_KEY='kol-dss-py-v1';
+function applyState(s){
+  if(!s||!Array.isArray(s.kols))return;
+  state={...state,...s,brief:{...DEFAULT_BRIEF,...(s.brief||{})},calib:{...freshCalib(),...(s.calib||{})}};
+  (state.campaigns||[]).forEach(c=>{if(c._prev&&!c.actual)c.actual=c._prev;delete c._prev;delete c._editing});
+  state.kols.forEach(k=>{if(!Array.isArray(k.tags))k.tags=splitTags(k.tags).length?splitTags(k.tags):(CAT_TAGS[k.category]||(k.category?[k.category]:[]))});
+  if(s.brief&&!s.brief.keywords&&s.brief.category)state.brief.keywords=(CAT_TAGS[s.brief.category]||[s.brief.category]).slice(0,2).join('、');
+  delete state.brief.category;
+  if(!Array.isArray(state.removed))state.removed=[];
+  if(!state.poolExtra||typeof state.poolExtra!=='object')state.poolExtra={};
+}
+try{const raw=localStorage.getItem(LS_KEY);if(raw)applyState(JSON.parse(raw))}catch(e){}
+let remoteRef=null,saving=false,pendingSave=false,saveTimer;
+function setSync(t){document.getElementById('sync').textContent=t}
+function persist(){
+  if(typeof ghApplying==='undefined'||!ghApplying)state._ts=Date.now();
+  try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}
+  if(typeof ghSchedule==='function')ghSchedule();
+  clearTimeout(saveTimer);saveTimer=setTimeout(saveRemote,800);
+}
+async function saveRemote(){
+  if(!remoteRef)return;
+  if(saving){pendingSave=true;return}
+  saving=true;
+  try{await remoteRef.set({state:JSON.stringify(state),v:1});setSync('已同步到你的帳號')}
+  catch(e){setSync(e&&e.code==='quota_exceeded'?'資料太大，只存在這台裝置':'同步失敗，資料先存在這台裝置')}
+  saving=false;
+  if(pendingSave){pendingSave=false;saveRemote()}
+}
+async function initRemote(){
+  try{
+    if(!window.claude||!window.claude.use)return;
+    const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
+    if(!db||!user)return;
+    const id=await user.id();if(!id)return;
+    const ref=db.doc('data/users/'+id+'/app');
+    const snap=await ref.get();
+    if(snap.exists){const d=snap.data();if(d&&typeof d.state==='string'){applyState(JSON.parse(d.state));try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}renderAll()}}
+    remoteRef=ref;
+    if(!snap.exists)await saveRemote();
+    setSync('已同步到你的帳號');
+  }catch(e){setSync('資料存在這台裝置')}
+}
+
+/* ---------- brief form ---------- */
+function initForm(){
+  const age=document.getElementById('f-age');age.innerHTML+=AGES.map(a=>`<option value="${a}">${a} 歲</option>`).join('');
+  document.getElementById('f-plats').innerHTML=PLATFORMS.map(p=>`<label><input type="checkbox" value="${p}">${PLAT_LABEL[p]}</label>`).join('');
+  document.getElementById('r-plat').innerHTML+=PLATFORMS.map(p=>`<option value="${p}">${PLAT_LABEL[p]}</option>`).join('');
+  fillForm();
+  document.getElementById('brief').addEventListener('input',readForm);
+  document.getElementById('brief').addEventListener('change',readForm);
+  ['r-plat','r-sort'].forEach(id=>document.getElementById(id).addEventListener('change',renderRanking));
+  document.getElementById('r-cat').addEventListener('input',renderRanking);
+}
+function fillForm(){
+  const b=state.brief;
+  document.getElementById('f-budget').value=b.budget;
+  document.querySelectorAll('input[name=goal]').forEach(r=>r.checked=r.value===b.goal);
+  document.getElementById('f-kw').value=b.keywords||'';
+  document.getElementById('f-gender').value=b.gender;
+  document.getElementById('f-age').value=b.age;
+  document.querySelectorAll('#f-plats input').forEach(c=>c.checked=b.platforms.includes(c.value));
+  document.getElementById('f-cvr').value=b.cvr;
+  document.getElementById('f-aov').value=b.aov;
+  document.getElementById('f-max').value=b.maxKol;
+  document.getElementById('f-risk').checked=b.excludeHigh;
+}
+function readForm(){
+  const n=(id,d)=>{const v=parseFloat(document.getElementById(id).value);return isFinite(v)&&v>=0?v:d};
+  state.brief={
+    budget:n('f-budget',0),
+    goal:(document.querySelector('input[name=goal]:checked')||{}).value||'convert',
+    keywords:document.getElementById('f-kw').value,
+    gender:document.getElementById('f-gender').value,
+    age:document.getElementById('f-age').value,
+    platforms:[...document.querySelectorAll('#f-plats input:checked')].map(c=>c.value),
+    cvr:n('f-cvr',2),aov:n('f-aov',0),maxKol:Math.max(1,Math.round(n('f-max',6))),
+    excludeHigh:document.getElementById('f-risk').checked
+  };
+  persist();renderRecommend();
+}
+
+/* ---------- render: recommend ---------- */
+function scoreBar(e,big){
+  const segs=['fit','er','reach','cost'].map(k=>`<span class="s-${k}" style="width:${e.parts[k].toFixed(2)}%" title="${PART_LABEL[k]} ${e.parts[k].toFixed(1)} 分"></span>`).join('');
+  const pen=e.penalty>0.05?`<span class="pen" style="left:${e.total.toFixed(2)}%;width:${e.penalty.toFixed(2)}%" title="風險扣 ${e.penalty.toFixed(1)} 分"></span>`:'';
+  return `<div class="bar${big?' big':''}" role="img" aria-label="綜合分 ${Math.round(e.total)}，${['fit','er','reach','cost'].map(k=>PART_LABEL[k]+' '+Math.round(e.parts[k])).join('、')}，風險扣 ${Math.round(e.penalty)}">${segs}${pen}</div>`;
+}
+function tagChips(e,n=5){
+  const hit=new Set(e.f.matched.map(x=>x.toLowerCase()));
+  const isHit=t=>{const l=t.toLowerCase();return [...hit].some(q=>l.includes(q)||(l.length>=2&&q.includes(l)&&l.length/q.length>=.6))};
+  const tags=(e.k.tags||[]).slice().sort((a,b)=>isHit(b)-isHit(a)).slice(0,n);
+  return tags.map(t=>`<span class="tag${isHit(t)?' hit':''}">${esc(t)}</span>`).join('');
+}
+function renderRecommend(){
+  const br=state.brief,out=document.getElementById('rec-out');
+  if(!br.platforms.length){out.innerHTML=`<div class="empty"><p>至少勾選一個平台，才能開始推薦。</p></div>`;return}
+  const r=recommend(br);
+  const tot=r.picked.reduce((a,e)=>({cost:a.cost+e.k.price,imp:a.imp+e.p.imp,clicks:a.clicks+e.p.clicks,conv:a.conv+e.p.conv,rev:a.rev+e.p.revenue}),{cost:0,imp:0,clicks:0,conv:0,rev:0});
+  const roi=tot.cost>0?(tot.rev-tot.cost)/tot.cost:0;
+  let h=`<div class="summary">
+    <div><span>預計花費</span><b>NT$${fmtW(tot.cost)}</b></div>
+    <div><span>預期曝光</span><b>${fmtW(tot.imp)}</b></div>
+    <div><span>預期點擊</span><b>${fmtW(tot.clicks)}</b></div>
+    <div><span>預期轉換</span><b>${fmt(tot.conv)} 筆</b></div>
+    <div><span>預估 ROI</span><b class="${roi>=0?'roi-pos':'roi-neg'}">${tot.cost?(roi>=0?'+':'')+pct(roi,0):'—'}</b></div>
+  </div>`;
+  if(!r.picked.length){
+    h+=`<div class="empty" style="margin-top:20px"><p>目前條件下沒有適合的 KOL。可以試著提高預算、多勾幾個平台，或換用其他需求關鍵字。</p></div>`;
+    out.innerHTML=h;return;
+  }
+  h+=`<div class="reshead"><div><h2>推薦 ${r.picked.length} 位 KOL</h2><p class="hint">以「${GOALS[br.goal].label}」為目標排序，剩餘預算 NT$${fmt(r.left)}。</p></div>
+    <div class="legend"><span><i class="s-fit"></i>契合度</span><span><i class="s-er"></i>互動品質</span><span><i class="s-reach"></i>觸及效率</span><span><i class="s-cost"></i>成本效益</span><span><i class="hatch"></i>風險扣分</span></div></div>`;
+  r.picked.forEach(e=>{
+    const rs=reasons(e,br);
+    h+=`<article class="pick">
+      <div>
+        <div class="who"><strong>${esc(e.k.name)}</strong><span class="chip ${e.k.platform}">${PLAT_LABEL[e.k.platform]}</span><span class="risk ${e.m.level}">${RISK_LABEL[e.m.level]}</span></div>
+        <div class="tags" style="margin-top:4px">${tagChips(e)}</div>
+        <div class="handle hint">@${esc(e.k.handle)}　粉絲 ${fmtW(e.k.followers)}　報價 <span class="price">NT$${fmt(e.k.price)}</span></div>
+        <div class="score"><div class="total">${Math.round(e.total)}</div>${scoreBar(e,true)}</div>
+        <ul class="why">${rs.good.map(t=>`<li>${esc(t)}</li>`).join('')}${rs.bad.map(t=>`<li class="warn">${esc(t)}</li>`).join('')}</ul>
+      </div>
+      <div class="kpis">
+        <div><span>預期曝光</span><b>${fmtW(e.p.imp)}</b></div>
+        <div><span>預期點擊</span><b>${fmtW(e.p.clicks)}</b></div>
+        <div><span>預期轉換</span><b>${fmt(e.p.conv)}</b></div>
+        <div><span>預估 ROI</span><b class="${e.p.roi>=0?'roi-pos':'roi-neg'}">${(e.p.roi>=0?'+':'')+pct(e.p.roi,0)}</b></div>
+      </div>
+    </article>`;
+  });
+  if(r.riskyOut.length){
+    h+=`<p class="note">已排除 ${r.riskyOut.length} 位高風險帳號：${r.riskyOut.map(e=>esc(e.k.name)).join('、')}。到「KOL 排名」可以看原因。</p>`;
+  }
+  h+=`<div class="panel" style="margin-top:20px"><h3>把這個組合存成專案</h3><p class="hint">存下來後，到「結案回填」輸入實際成效，系統會比較預測和實際的差距。</p>
+    <div class="inline" style="margin-top:12px"><input type="text" id="camp-name" aria-label="專案名稱" value="${esc((splitTags(br.keywords)[0]||'KOL')+'｜'+GOALS[br.goal].label+'專案 '+today())}"><button class="btn primary" id="save-camp">儲存專案</button></div></div>`;
+  out.innerHTML=h;
+  document.getElementById('save-camp').onclick=()=>{
+    const name=document.getElementById('camp-name').value.trim()||('未命名專案 '+today());
+    const cid=uid();
+    r.picked.forEach(e=>state.campaigns.push({id:uid(),cid,campaign:name,date:today(),kolId:e.k.id,kolName:e.k.name,platform:e.k.platform,cost:e.k.price,aov:br.aov,base:e.p.base,pred:{imp:e.p.imp,clicks:e.p.clicks,conv:e.p.conv,revenue:e.p.revenue},actual:null}));
+    persist();renderReview();toast('已儲存專案「'+name+'」');
+  };
+}
+
+/* ---------- render: ranking ---------- */
+function renderRanking(){
+  const br=state.brief,pf=document.getElementById('r-plat').value,cf=document.getElementById('r-cat').value,sort=document.getElementById('r-sort').value;
+  const cq=cf.trim().toLowerCase();
+  let list=state.kols.filter(k=>(!pf||k.platform===pf)&&(!cq||[k.name,k.category,...(k.tags||[])].some(t=>String(t||'').toLowerCase().includes(cq)))).map(k=>evaluate(k,br));
+  const key={total:e=>-e.total,er:e=>-e.m.er/BENCH[e.k.platform].er,followers:e=>-e.k.followers,risk:e=>-e.m.risk,cpm:e=>e.m.cpm/BENCH[e.k.platform].cpm}[sort];
+  list.sort((a,b)=>key(a)-key(b));
+  const out=document.getElementById('rank-out');
+  if(!list.length){out.innerHTML=`<div class="empty"><p>沒有符合篩選條件的 KOL。</p></div>`;return}
+  out.innerHTML=list.map((e,i)=>{
+    const b=BENCH[e.k.platform];
+    return `<details><summary>
+      <span class="no">${i+1}</span>
+      <span><strong>${esc(e.k.name)}</strong> <span class="chip ${e.k.platform}">${PLAT_LABEL[e.k.platform]}</span><br><span class="tags">${tagChips(e,3)}</span> <span class="hint"><span class="risk ${e.m.level}">${RISK_LABEL[e.m.level]}</span></span></span>
+      <span class="col"><span>粉絲</span>${fmtW(e.k.followers)}</span>
+      <span class="col"><span>互動率</span>${pct(e.m.er,2)}</span>
+      <span class="barcell">${scoreBar(e)}</span>
+      <span class="tot">${Math.round(e.total)}</span>
+    </summary>
+    <div class="detail">
+      <div><h3>指標與平台基準</h3><div class="scroll"><table class="t">
+        <tr><th>指標</th><th class="n">這位</th><th class="n">${PLAT_LABEL[e.k.platform]} 基準</th></tr>
+        <tr><td>互動率</td><td class="n">${pct(e.m.er,2)}</td><td class="n">${pct(b.er,1)}</td></tr>
+        <tr><td>觀看／粉絲</td><td class="n">${pct(e.m.reach,0)}</td><td class="n">${pct(b.reach,0)}</td></tr>
+        <tr><td>每千次觀看成本</td><td class="n">NT$${fmt(e.m.cpm)}</td><td class="n">NT$${b.cpm}</td></tr>
+        <tr><td>留言／按讚</td><td class="n">${pct(e.m.cl,1)}</td><td class="n">—</td></tr>
+        <tr><td>近 30 天發文</td><td class="n">${fmt(e.k.posts_30d)} 篇</td><td class="n">—</td></tr>
+        <tr><td>近 30 天粉絲成長</td><td class="n">${e.k.growth_30d}%</td><td class="n">—</td></tr>
+      </table></div></div>
+      <div><h3>分數組成</h3><div class="scroll"><table class="t">
+        <tr><th>面向</th><th class="n">原始分</th><th class="n">權重</th><th class="n">得分</th></tr>
+        ${['fit','er','reach','cost'].map(k=>`<tr><td>${PART_LABEL[k]}</td><td class="n">${Math.round(e.s[k])}</td><td class="n">${Math.round(e.w[k]*100)}%</td><td class="n">${e.parts[k].toFixed(1)}</td></tr>`).join('')}
+        <tr><td>風險扣分</td><td class="n">${e.m.risk}</td><td class="n">50%</td><td class="n">−${e.penalty.toFixed(1)}</td></tr>
+        <tr><td><strong>綜合分</strong></td><td></td><td></td><td class="n"><strong>${e.total.toFixed(1)}</strong></td></tr>
+      </table></div></div>
+      <div><h3>風險檢查</h3>${e.m.flags.length?`<ul class="why">${e.m.flags.map(f=>`<li class="warn">${esc(f.t)}（+${f.p}）</li>`).join('')}</ul>`:`<p class="hint">沒有發現異常。</p>`}
+        <h3 style="margin-top:16px">單篇預期成效</h3>
+        <p class="hint">曝光 ${fmtW(e.p.imp)}，點擊 ${fmtW(e.p.clicks)}，轉換 ${fmt(e.p.conv)} 筆，報價 NT$${fmt(e.k.price)}，預估 ROI ${(e.p.roi>=0?'+':'')+pct(e.p.roi,0)}。</p>
+        <h3 style="margin-top:16px">內容標籤</h3><div class="tags">${tagChips(e,20)}</div>
+        ${crossPlatform(e,br)}
+        <p class="hint" style="margin-top:8px">資料來源：${esc(e.k.source||'—')}</p>
+        <button class="btn small danger" style="margin-top:12px" data-delkol="${esc(e.k.id)}">刪除這位 KOL</button></div>
+    </div></details>`;
+  }).join('');
+  out.querySelectorAll('[data-delkol]').forEach(b=>b.onclick=()=>removeKol(b.dataset.delkol));
+}
+function partnerOf(k){
+  if(k.platform==='YouTube'&&k.ig)return state.kols.find(x=>x.platform==='IG'&&String(x.handle).toLowerCase()===k.ig);
+  if(k.platform==='IG'){const h=String(k.handle).toLowerCase();return state.kols.find(x=>x.platform==='YouTube'&&x.ig===h)}
+  return null;
+}
+function crossPlatform(e,br){
+  const p=partnerOf(e.k);
+  if(!p)return e.k.platform==='YouTube'&&e.k.ig?`<p class="hint" style="margin-top:12px">這位也有 IG（@${esc(e.k.ig)}），到「Instagram 抓取」抓他的數據後，這裡會並排比較兩個平台。</p>`:'';
+  const a=e.k.platform==='YouTube'?e:evaluate(p,br),b=e.k.platform==='YouTube'?evaluate(p,br):e;
+  const row=(lab,fa,fb,better)=>{const w=better==null?'':better?' style="font-weight:600"':'';const w2=better==null?'':!better?' style="font-weight:600"':'';return `<tr><td>${lab}</td><td class="n"${w}>${fa}</td><td class="n"${w2}>${fb}</td></tr>`};
+  const erA=a.m.er/BENCH.YouTube.er,erB=b.m.er/BENCH.IG.er;
+  const best=a.total>=b.total?'YouTube':'Instagram';
+  return `<h3 style="margin-top:16px">跨平台比較</h3><div class="scroll"><table class="t">
+    <tr><th></th><th class="n">YouTube</th><th class="n">Instagram</th></tr>
+    ${row('粉絲／訂閱',fmtW(a.k.followers),fmtW(b.k.followers),a.k.followers>=b.k.followers)}
+    ${row('平均觀看',fmtW(a.k.avg_views),fmtW(b.k.avg_views),a.k.avg_views>=b.k.avg_views)}
+    ${row('互動率（相對平台基準）',pct(a.m.er,2)+'（'+erA.toFixed(1)+' 倍）',pct(b.m.er,2)+'（'+erB.toFixed(1)+' 倍）',erA>=erB)}
+    ${row('每千次觀看成本',isFinite(a.m.cpm)?'NT$'+fmt(a.m.cpm):'—',isFinite(b.m.cpm)?'NT$'+fmt(b.m.cpm):'—',a.m.cpm<=b.m.cpm)}
+    ${row('估計報價','NT$'+fmt(a.k.price),'NT$'+fmt(b.k.price),null)}
+    ${row('綜合分',Math.round(a.total),Math.round(b.total),a.total>=b.total)}
+  </table></div><p class="hint" style="margin-top:8px">以目前的合作條件來看，${best} 的綜合分較高。互動率用「相對平台基準幾倍」比較，因為各平台的正常水準不同。</p>`;
+}
+function removeKol(id){
+  const k=state.kols.find(x=>x.id===id);if(!k)return;
+  state.kols=state.kols.filter(x=>x.id!==id);
+  state.removed=state.removed.filter(r=>r.key!==kolKey(k));
+  state.removed.push({key:kolKey(k),kol:k,date:today()});
+  persist();renderAll();toast('已刪除 '+k.name+'，可以到「資料與模型」頁還原');
+}
+
+/* ---------- render: review ---------- */
+function errBadge(pred,act){
+  if(!(pred>0)||!isFinite(act))return '';
+  const e=(act-pred)/pred,a=Math.abs(e);
+  return `<span class="err ${a<=.2?'g':a<=.5?'w':'b'}">${e>=0?'+':'−'}${Math.round(a*100)}%</span>`;
+}
+function calibTargets(){
+  const t={};
+  PLATFORMS.forEach(p=>{
+    const rs=state.campaigns.filter(c=>c.platform===p&&c.actual);
+    const gm=a=>{const v=a.filter(x=>isFinite(x)&&x>0);return v.length?Math.exp(v.reduce((s,x)=>s+Math.log(x),0)/v.length):null};
+    const views=gm(rs.map(c=>c.actual.imp/c.base.imp));
+    const ctr=gm(rs.map(c=>c.actual.imp>0?(c.actual.clicks/c.actual.imp)/c.base.ctr:NaN));
+    const cvr=gm(rs.map(c=>c.actual.clicks>0?(c.actual.conv/c.actual.clicks)/c.base.cvr:NaN));
+    t[p]={n:rs.length,views,ctr,cvr};
+  });
+  return t;
+}
+function blended(old,target){return target?+(Math.sqrt(old*target)).toFixed(3):old}
+function renderReview(){
+  const out=document.getElementById('review-out');
+  if(!state.campaigns.length){
+    out.innerHTML=`<h2>結案回填</h2><div class="empty" style="margin-top:16px"><p>還沒有任何專案。先到「推薦組合」把一組 KOL 存成專案，或載入範例資料看看這頁怎麼運作。</p>
+      <div class="inline" style="justify-content:center"><a class="btn primary" href="#recommend">去推薦組合</a><button class="btn" id="load-demo">載入範例結案資料</button></div></div>`;
+    document.getElementById('load-demo').onclick=loadDemoCampaigns;return;
+  }
+  const filled=state.campaigns.filter(c=>c.actual);
+  const mape=key=>{const v=filled.filter(c=>c.pred[key]>0).map(c=>Math.abs(c.actual[key]-c.pred[key])/c.pred[key]);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+  const groups={};state.campaigns.forEach(c=>{(groups[c.cid]=groups[c.cid]||{name:c.campaign,date:c.date,rows:[]}).rows.push(c)});
+  let left='';
+  Object.entries(groups).forEach(([cid,g])=>{
+    const done=g.rows.filter(c=>c.actual).length;
+    left+=`<div class="camp"><header><div><strong>${esc(g.name)}</strong> <span class="hint">${esc(g.date)}　${done}/${g.rows.length} 位已回填</span></div><button class="btn small danger" data-delcamp="${cid}">刪除專案</button></header>`;
+    g.rows.forEach(c=>{
+      const a=c.actual;
+      left+=`<div class="rec-row"><div class="who"><strong>${esc(c.kolName)}</strong><span class="chip ${c.platform}">${PLAT_LABEL[c.platform]}</span><span class="pill ${a?'done':''}">${a?'已回填':'待回填'}</span><span class="hint">花費 NT$${fmt(c.cost)}</span></div>
+        <div class="rec-grid">
+          <div><div class="k">曝光（預測 → 實際）</div><b>${fmtW(c.pred.imp)}</b>${a?` → <b>${fmtW(a.imp)}</b>${errBadge(c.pred.imp,a.imp)}`:''}</div>
+          <div><div class="k">點擊</div><b>${fmtW(c.pred.clicks)}</b>${a?` → <b>${fmtW(a.clicks)}</b>${errBadge(c.pred.clicks,a.clicks)}`:''}</div>
+          <div><div class="k">轉換</div><b>${fmt(c.pred.conv)}</b>${a?` → <b>${fmt(a.conv)}</b>${errBadge(c.pred.conv,a.conv)}`:''}</div>
+        </div>
+        ${a?`<div class="inline" style="margin-top:8px"><span class="hint">實際 ROI ${a.revenue>=0&&c.cost?((a.revenue-c.cost)/c.cost>=0?'+':'')+pct((a.revenue-c.cost)/c.cost,0):'—'}</span><button class="btn small" data-edit="${c.id}">修改</button></div>`:fillForm2(c)}
+      </div>`;
+    });
+    left+=`</div>`;
+  });
+  const t=calibTargets();
+  let right=`<div class="panel"><h3>預測誤差</h3>`;
+  if(filled.length){
+    const fmtM=v=>v==null?'—':Math.round(v*100)+'%';
+    right+=`<p class="hint">已回填 ${filled.length} 筆。平均絕對誤差（越低越準）：</p>
+      <div class="rec-grid" style="grid-template-columns:repeat(3,1fr)"><div><div class="k">曝光</div><div class="big-num">${fmtM(mape('imp'))}</div></div><div><div class="k">點擊</div><div class="big-num">${fmtM(mape('clicks'))}</div></div><div><div class="k">轉換</div><div class="big-num">${fmtM(mape('conv'))}</div></div></div>
+      <div class="cmp"><p class="hint" style="margin:16px 0 8px"><span style="color:var(--c-cost)">■</span> 預測曝光　<span style="color:var(--accent)">■</span> 實際曝光</p>`;
+    const mx=Math.max(...filled.map(c=>Math.max(c.pred.imp,c.actual.imp)));
+    filled.forEach(c=>{right+=`<div class="r"><span>${esc(c.kolName)}</span><div class="bars"><div class="pb" style="width:${(c.pred.imp/mx*100).toFixed(1)}%"></div><div class="ab" style="width:${(c.actual.imp/mx*100).toFixed(1)}%"></div></div></div>`});
+    right+=`</div>`;
+  }else right+=`<p class="hint">回填至少一筆實際成效後，這裡會顯示預測準不準。</p>`;
+  right+=`</div><div class="panel" style="margin-top:16px"><h3>校正模型</h3><p class="hint">用已回填的資料調整各平台的預測係數。每次只往實際結果修正一半，避免被單一案例帶偏。</p>
+    <div class="scroll"><table class="t" style="margin-top:12px"><tr><th>平台</th><th class="n">筆數</th><th class="n">曝光係數</th><th class="n">點擊率係數</th><th class="n">轉換率係數</th></tr>`;
+  let any=false;
+  PLATFORMS.forEach(p=>{
+    const c=state.calib[p],x=t[p];
+    const cell=(k)=>{const nv=blended(c[k],x[k]);if(x[k]&&nv!==c[k]){any=true;return `${c[k].toFixed(2)} → <strong>${nv.toFixed(2)}</strong>`}return c[k].toFixed(2)};
+    right+=`<tr><td>${PLAT_LABEL[p]}</td><td class="n">${x.n}</td><td class="n">${cell('views')}</td><td class="n">${cell('ctr')}</td><td class="n">${cell('cvr')}</td></tr>`;
+  });
+  right+=`</table></div><button class="btn primary" id="do-calib" style="margin-top:12px" ${any?'':'disabled'}>套用校正</button>
+    <p class="note">目前模型版本 v${state.calibHistory.length}。係數大於 1 代表原本低估，小於 1 代表高估。</p></div>`;
+  out.innerHTML=`<h2>結案回填</h2><p class="hint" style="margin-bottom:16px">輸入每位 KOL 的實際成效，比較預測與實際，再用結果校正模型。</p><div class="cols"><div>${left}</div><div>${right}</div></div>`;
+  out.querySelectorAll('[data-delcamp]').forEach(b=>b.onclick=()=>{if(confirm('確定刪除這個專案和它的回填資料？')){state.campaigns=state.campaigns.filter(c=>c.cid!==b.dataset.delcamp);persist();renderReview()}});
+  out.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const c=state.campaigns.find(x=>x.id===b.dataset.edit);c._editing=true;c._prev=c.actual;c.actual=null;renderReview()});
+  out.querySelectorAll('form.fill').forEach(f=>f.onsubmit=ev=>{
+    ev.preventDefault();
+    const c=state.campaigns.find(x=>x.id===f.dataset.id);
+    const v=n=>{const x=parseFloat(f.elements[n].value);return isFinite(x)&&x>=0?x:NaN};
+    const a={imp:v('imp'),clicks:v('clicks'),conv:v('conv'),revenue:v('revenue')};
+    if(!(a.imp>0)||isNaN(a.clicks)||isNaN(a.conv)){toast('曝光要大於 0，點擊和轉換要填數字');return}
+    if(isNaN(a.revenue))a.revenue=a.conv*(c.aov||0);
+    c.actual=a;delete c._editing;delete c._prev;persist();renderReview();toast('已儲存 '+c.kolName+' 的實際成效');
+  });
+  out.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{const c=state.campaigns.find(x=>x.id===b.dataset.cancel);c.actual=c._prev;delete c._editing;delete c._prev;renderReview()});
+  const dc=document.getElementById('do-calib');
+  if(dc)dc.onclick=()=>{
+    const nc={};PLATFORMS.forEach(p=>{const c=state.calib[p],x=t[p];nc[p]={views:blended(c.views,x.views),ctr:blended(c.ctr,x.ctr),cvr:blended(c.cvr,x.cvr)}});
+    state.calib=nc;state.calibHistory.push({v:state.calibHistory.length+1,date:today(),note:`依 ${filled.length} 筆結案資料校正`,calib:JSON.parse(JSON.stringify(nc))});
+    persist();renderAll();toast('模型已更新到 v'+state.calibHistory.length);
+  };
+}
+function fillForm2(c){
+  const p=c._prev||{};
+  return `<form class="fill" data-id="${c.id}">
+    <div><label>實際曝光<input name="imp" type="number" min="0" inputmode="numeric" value="${p.imp??''}"></label></div>
+    <div><label>實際點擊<input name="clicks" type="number" min="0" inputmode="numeric" value="${p.clicks??''}"></label></div>
+    <div><label>實際轉換<input name="conv" type="number" min="0" inputmode="numeric" value="${p.conv??''}"></label></div>
+    <div><label>營收（可留空）<input name="revenue" type="number" min="0" inputmode="numeric" value="${p.revenue??''}"></label></div>
+    <div class="inline"><button class="btn primary small" type="submit">儲存</button>${c._editing?`<button class="btn small" type="button" data-cancel="${c.id}">取消</button>`:''}</div>
+  </form>`;
+}
+function loadDemoCampaigns(){
+  const br={...DEFAULT_BRIEF},cid=uid();
+  const demo=[['s18',.72,1.3,1.1],['s1',1.15,.9,1.2],['s13',.95,1.4,.8],['s27',1.05,.7,.9],['s3',null]];
+  demo.forEach(([id,fv,fc,fr])=>{
+    const k=state.kols.find(x=>x.id===id);if(!k)return;
+    const e=evaluate(k,br);
+    const rec={id:uid(),cid,campaign:'範例｜美妝新品上市 '+today(),date:today(),kolId:k.id,kolName:k.name,platform:k.platform,cost:k.price,aov:br.aov,base:e.p.base,pred:{imp:e.p.imp,clicks:e.p.clicks,conv:e.p.conv,revenue:e.p.revenue},actual:null};
+    if(fv){const imp=Math.round(e.p.imp*fv),clicks=Math.round(e.p.clicks*fv*fc),conv=Math.round(e.p.conv*fv*fc*fr);rec.actual={imp,clicks,conv,revenue:conv*br.aov}}
+    state.campaigns.push(rec);
+  });
+  persist();renderReview();toast('已載入範例結案資料');
+}
+
+/* ---------- render: data ---------- */
+function renderData(){
+  const counts={};state.kols.forEach(k=>{counts[k.platform]=(counts[k.platform]||0)+1});
+  const srcs={};state.kols.forEach(k=>{srcs[k.source||'—']=(srcs[k.source||'—']||0)+1});
+  const out=document.getElementById('data-out');
+  out.innerHTML=`<h2>資料與模型</h2><p class="hint" style="margin-bottom:16px">目前共 ${state.kols.length} 位 KOL：${PLATFORMS.map(p=>`${PLAT_LABEL[p]} ${counts[p]||0} 位`).join('、')}。來源：${Object.entries(srcs).map(([s,n])=>esc(s)+' '+n+' 位').join('、')}。</p>
+  <div class="grid2">
+    <div class="panel"><h3>匯入 KOL 資料</h3>
+      <p class="hint">上傳 CSV，或直接貼上內容。可以用 Python 抓取程式產生的 <code>kol_data.csv</code>，TikTok 等抓不到的平台也可以手動填好再匯入。</p>
+      <div class="field"><input type="file" id="csv-file" accept=".csv,text/csv"></div>
+      <textarea id="csv-text" aria-label="貼上 CSV" placeholder="name,handle,platform,category,tags,followers,avg_views,…"></textarea>
+      <div class="inline" style="margin-top:12px">
+        <label class="inline" style="font-size:14px"><input type="radio" name="mode" value="merge" checked>合併（同平台同帳號會更新）</label>
+        <label class="inline" style="font-size:14px"><input type="radio" name="mode" value="replace">全部取代</label>
+      </div>
+      <div class="inline" style="margin-top:12px"><button class="btn primary" id="do-import">匯入</button><button class="btn" id="dl-template">下載範本</button></div>
+      <div class="msg" id="import-msg" role="status"></div>
+    </div>
+    <div class="panel"><h3>欄位說明</h3><div class="scroll"><table class="t">
+      <tr><th>欄位</th><th>內容</th></tr>
+      <tr><td><code>name</code></td><td>顯示名稱（必填）</td></tr>
+      <tr><td><code>handle</code></td><td>帳號，不含 @</td></tr>
+      <tr><td><code>platform</code></td><td>IG、YouTube、TikTok、X（必填）</td></tr>
+      <tr><td><code>category</code></td><td>分類名稱，可自訂，例如運動保健</td></tr>
+      <tr><td><code>tags</code></td><td>內容標籤，用分號分隔，例如 <code>物理治療;復健;肩頸</code>。沒填會用 category 代替</td></tr>
+      <tr><td><code>followers</code></td><td>粉絲或訂閱數（必填）</td></tr>
+      <tr><td><code>avg_views</code></td><td>近期每篇平均觀看（必填）</td></tr>
+      <tr><td><code>avg_likes</code>／<code>avg_comments</code></td><td>近期每篇平均按讚、留言（必填）</td></tr>
+      <tr><td><code>posts_30d</code></td><td>近 30 天發文數</td></tr>
+      <tr><td><code>growth_30d</code></td><td>近 30 天粉絲成長率（%）</td></tr>
+      <tr><td><code>price</code></td><td>每篇合作報價（新台幣，必填）</td></tr>
+      <tr><td><code>female_pct</code></td><td>受眾女性比例（%），API 拿不到時填估計值</td></tr>
+      <tr><td><code>main_age</code></td><td>主要受眾年齡：${AGES.join('、')}</td></tr>
+      <tr><td><code>source</code></td><td>資料來源備註</td></tr>
+    </table></div></div>
+    <div class="panel"><h3>整包備份與還原</h3>
+      <p class="hint">資料只存在這台裝置的瀏覽器。要換裝置（例如電腦換 iPad），先在原本的裝置按「匯出全部資料」，再到新裝置按「匯入全部資料」選那個檔案。包含 KOL、結案紀錄、模型校正、合作條件和候選人資料庫新增的帳號；不包含 API key 和權杖。</p>
+      <div class="inline" style="margin-top:12px"><button class="btn primary" id="bk-export">匯出全部資料</button><button class="btn" id="bk-import-btn">匯入全部資料</button><input type="file" id="bk-file" accept=".json,application/json" hidden></div>
+      <div class="msg" id="bk-msg" role="status"></div>
+    </div>
+    <div class="panel"><h3>匯出與重設</h3>
+      <div class="inline"><button class="btn" id="dl-page">下載這個網頁</button><button class="btn" id="dl-kols">匯出 KOL 資料（CSV）</button><button class="btn" id="dl-camps" ${state.campaigns.length?'':'disabled'}>匯出結案紀錄（CSV）</button></div>
+      <textarea id="export-fallback" hidden aria-label="匯出內容" readonly></textarea>
+      <div class="inline" style="margin-top:16px"><button class="btn danger" id="reset-kols">還原範例 KOL</button><button class="btn danger" id="reset-model">重設模型與結案紀錄</button></div>
+    </div>
+    <div class="panel"><h3>平台基準（評分依據）</h3><div class="scroll"><table class="t">
+      <tr><th>平台</th><th class="n">互動率</th><th class="n">觀看／粉絲</th><th class="n">每千次觀看</th><th class="n">點擊率</th></tr>
+      ${PLATFORMS.map(p=>`<tr><td>${PLAT_LABEL[p]}</td><td class="n">${pct(BENCH[p].er,1)}</td><td class="n">${pct(BENCH[p].reach,0)}</td><td class="n">NT$${BENCH[p].cpm}</td><td class="n">${pct(BENCH[p].ctr,1)}</td></tr>`).join('')}
+    </table></div><p class="note">各面向原始分以「達到平台基準 = 50 分」換算，上限 100。這些基準是原型用的假設值，正式版應該用業界報告或歷史資料替換。</p></div>
+    <div class="panel"><h3>各目標的權重</h3><div class="scroll"><table class="t">
+      <tr><th>目標</th>${['fit','er','reach','cost'].map(k=>`<th class="n">${PART_LABEL[k]}</th>`).join('')}</tr>
+      ${Object.values(GOALS).map(g=>`<tr><td>${g.label}</td>${['fit','er','reach','cost'].map(k=>`<td class="n">${Math.round(g.w[k]*100)}%</td>`).join('')}</tr>`).join('')}
+    </table></div><p class="note">綜合分 = 各面向分數 × 權重的總和，再扣掉風險分數的一半。</p></div>
+    <div class="panel"><h3>已刪除的 KOL</h3><p class="hint">之後匯入 CSV 時會自動略過這些人。</p>
+      ${state.removed.length?`<div class="scroll"><table class="t" style="margin-top:8px"><tr><th>名稱</th><th>平台</th><th>刪除日期</th><th></th></tr>${state.removed.slice().reverse().map(r=>`<tr><td>${esc(r.kol.name)}</td><td>${PLAT_LABEL[r.kol.platform]||esc(r.kol.platform)}</td><td>${esc(r.date)}</td><td><button class="btn small" data-restore="${esc(r.key)}">還原</button></td></tr>`).join('')}</table></div>`:`<p class="hint" style="margin-top:8px">目前沒有。在「KOL 排名」頁點開任一位，可以刪除不相關的 KOL。</p>`}
+    </div>
+    <div class="panel"><h3>模型版本紀錄</h3><div class="scroll"><table class="t">
+      <tr><th>版本</th><th>日期</th><th>說明</th></tr>
+      ${state.calibHistory.slice().reverse().map(h=>`<tr><td>v${h.v}</td><td>${esc(h.date)}</td><td>${esc(h.note)}</td></tr>`).join('')}
+    </table></div></div>
+  </div>`;
+  document.getElementById('csv-file').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{document.getElementById('csv-text').value=r.result};r.readAsText(f,'utf-8')};
+  document.getElementById('do-import').onclick=doImport;
+  document.getElementById('dl-page').onclick=()=>offerFile('kol-decision.html',PRISTINE_HTML);
+  document.getElementById('bk-export').onclick=()=>{
+    const pack={app:'kol-decision',version:1,exportedAt:new Date().toISOString(),state};
+    const d=new Date(),stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
+    offerFile(`kol-backup-${stamp}.json`,JSON.stringify(pack));
+  };
+  document.getElementById('bk-import-btn').onclick=()=>document.getElementById('bk-file').click();
+  document.getElementById('bk-file').onchange=ev=>{
+    const f=ev.target.files[0];if(!f)return;ev.target.value='';
+    const m=document.getElementById('bk-msg');m.className='msg';
+    const rd=new FileReader();
+    rd.onload=()=>{
+      let pack;try{pack=JSON.parse(String(rd.result).replace(/^\uFEFF/,''))}catch(e){m.className='msg bad';m.textContent='這個檔案讀不懂，請確認是用「匯出全部資料」產生的 .json 檔。';return}
+      const st=pack&&pack.app==='kol-decision'?pack.state:null;
+      if(!st||!Array.isArray(st.kols)){m.className='msg bad';m.textContent='這不是 KOL 系統的備份檔。';return}
+      const when=pack.exportedAt?new Date(pack.exportedAt).toLocaleString('zh-TW'):'未知時間';
+      const extra=Object.values(st.poolExtra||{}).reduce((n,v)=>n+v.length,0);
+      if(!confirm(`要用這個備份取代目前這台裝置的所有資料嗎？\n\n備份時間：${when}\nKOL：${st.kols.length} 位\n結案紀錄：${(st.campaigns||[]).length} 筆\n資料庫新增帳號：${extra} 個\n\n目前這台裝置的資料會被覆蓋。`))return;
+      st.poolExtra=st.poolExtra||{};st.removed=st.removed||[];st.campaigns=st.campaigns||[];
+      applyState(st);persist();renderAll();try{igPoolRender()}catch(e){}
+      const m2=document.getElementById('bk-msg');m2.className='msg ok';
+      m2.textContent=`已還原 ${when} 的備份：KOL ${state.kols.length} 位、結案紀錄 ${state.campaigns.length} 筆、資料庫新增帳號 ${extra} 個。`;
+      toast('已還原備份');
+    };
+    rd.readAsText(f,'utf-8');
+  };
+  out.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>{
+    const r=state.removed.find(x=>x.key===b.dataset.restore);if(!r)return;
+    state.removed=state.removed.filter(x=>x!==r);
+    if(!state.kols.some(x=>kolKey(x)===r.key))state.kols.push(r.kol);
+    persist();renderAll();toast('已還原 '+r.kol.name);
+  });
+  document.getElementById('dl-template').onclick=()=>offerFile('kol_template.csv',toCSV(SAMPLE_KOLS.slice(0,3).map(k=>({...k,source:'手動填寫'}))));
+  document.getElementById('dl-kols').onclick=()=>offerFile('kol_data_export.csv',toCSV(state.kols));
+  document.getElementById('dl-camps').onclick=()=>{
+    const head=['campaign','date','kol','platform','cost','pred_imp','pred_clicks','pred_conv','actual_imp','actual_clicks','actual_conv','actual_revenue'];
+    const rows=state.campaigns.map(c=>[c.campaign,c.date,c.kolName,c.platform,c.cost,Math.round(c.pred.imp),Math.round(c.pred.clicks),Math.round(c.pred.conv),c.actual?.imp??'',c.actual?.clicks??'',c.actual?.conv??'',c.actual?.revenue??'']);
+    offerFile('campaign_results.csv',[head,...rows].map(r=>r.map(csvCell).join(',')).join('\n'));
+  };
+  document.getElementById('reset-kols').onclick=()=>{if(confirm('把 KOL 資料換回範例資料？匯入的資料會被清除。')){state.kols=SAMPLE_KOLS.map(k=>({...k}));persist();renderAll();toast('已還原範例 KOL')}};
+  document.getElementById('reset-model').onclick=()=>{if(confirm('清除所有結案紀錄，並把模型係數重設為 1？')){state.campaigns=[];state.calib=freshCalib();state.calibHistory=[{v:1,date:today(),note:'初始模型（未校正）',calib:freshCalib()}];persist();renderAll();toast('已重設模型')}};
+}
+function csvCell(v){const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function toCSV(kols){return [FIELDS.join(','),...kols.map(k=>FIELDS.map(f=>csvCell(f==='tags'?(k.tags||[]).join(';'):k[f])).join(','))].join('\n')}
+function parseCSV(text){
+  const rows=[];let row=[],f='',q=false;
+  text=text.replace(/^\uFEFF/,'');
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===','){row.push(f);f=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}
+    else f+=ch;
+  }
+  if(f!==''||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>r.some(c=>c.trim()!==''));
+}
+function normPlat(s){s=String(s||'').trim().toLowerCase();if(['ig','instagram'].includes(s))return 'IG';if(['yt','youtube'].includes(s))return 'YouTube';if(['tiktok','tt','抖音'].includes(s))return 'TikTok';if(['x','twitter'].includes(s))return 'X';return null}
+function doImport(){
+  const msg=document.getElementById('import-msg');msg.className='msg';
+  const rows=parseCSV(document.getElementById('csv-text').value||'');
+  if(rows.length<2){msg.className='msg bad';msg.textContent='沒有讀到資料。第一列要是欄位名稱，從第二列開始放 KOL。';return}
+  const head=rows[0].map(h=>h.trim().toLowerCase());
+  const need=['name','platform','followers','avg_views','avg_likes','avg_comments','price'];
+  const miss=need.filter(n=>!head.includes(n));
+  if(miss.length){msg.className='msg bad';msg.textContent='缺少必填欄位：'+miss.join('、');return}
+  const ok=[],bad=[];
+  rows.slice(1).forEach((r,i)=>{
+    const o={};head.forEach((h,j)=>o[h]=(r[j]??'').trim());
+    const num=(k,d)=>{const v=parseFloat(String(o[k]??'').replace(/,/g,''));return isFinite(v)?v:d};
+    const plat=normPlat(o.platform);
+    const k={id:'i'+uid(),name:o.name,handle:(o.handle||'').replace(/^@/,''),platform:plat,ig:(o.ig||'').replace(/^@/,'').toLowerCase(),category:o.category||'',tags:splitTags(o.tags).length?splitTags(o.tags):(o.category?(CAT_TAGS[o.category]||[o.category]):[]),
+      followers:num('followers',NaN),avg_views:num('avg_views',NaN),avg_likes:num('avg_likes',NaN),avg_comments:num('avg_comments',NaN),
+      posts_30d:num('posts_30d',4),growth_30d:num('growth_30d',0),price:num('price',NaN),female_pct:clamp(num('female_pct',50)),
+      main_age:AGES.includes(o.main_age)?o.main_age:'25-34',source:o.source||'CSV 匯入'};
+    const why=[];if(!k.name)why.push('沒有名稱');if(!plat)why.push('平台無法辨識');
+    ['followers','avg_views','avg_likes','avg_comments','price'].forEach(f=>{if(!isFinite(k[f]))why.push(f+' 不是數字')});
+    if(why.length)bad.push(`第 ${i+2} 列：${why.join('、')}`);else ok.push(k);
+  });
+  const rmKeys=new Set(state.removed.map(r=>r.key));let skippedRm=0;
+  for(let i=ok.length-1;i>=0;i--)if(rmKeys.has(kolKey(ok[i]))){ok.splice(i,1);skippedRm++}
+  if(!ok.length&&skippedRm){msg.className='msg bad';msg.textContent=`檔案裡的 ${skippedRm} 位都是已刪除的 KOL，所以沒有匯入。`;return}
+  if(!ok.length){msg.className='msg bad';msg.textContent='沒有可匯入的資料。'+bad.slice(0,3).join('；');return}
+  const mode=(document.querySelector('input[name=mode]:checked')||{}).value;
+  let updated=0;
+  if(mode==='replace')state.kols=ok;
+  else ok.forEach(k=>{const key=x=>x.platform+'|'+(x.handle||x.name).toLowerCase();const i=state.kols.findIndex(x=>key(x)===key(k));if(i>=0){k.id=state.kols[i].id;state.kols[i]=k;updated++}else state.kols.push(k)});
+  const noTag=ok.filter(k=>!k.tags.length).length;
+  persist();renderAll();
+  const m=document.getElementById('import-msg');
+  m.className='msg '+(bad.length?'bad':'ok');
+  m.textContent=`匯入 ${ok.length} 位（其中更新 ${updated} 位）。`+(bad.length?`略過 ${bad.length} 列：${bad.slice(0,3).join('；')}`:'')+(noTag?`有 ${noTag} 位沒有標籤，只有在不輸入需求關鍵字時才會被推薦。`:'')+(skippedRm?`略過 ${skippedRm} 位已刪除的 KOL。`:'');
+}
+async function offerFile(name,content){
+  const data='\uFEFF'+content;
+  try{
+    const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
+    if(dl){await dl.save({filename:name,data});toast('已下載 '+name);return}
+  }catch(e){if(e&&e.code==='declined')return}
+  try{
+    const type=/\.json$/.test(name)?'application/json':/\.html$/.test(name)?'text/html':'text/csv';
+    const url=URL.createObjectURL(new Blob([/\.csv$/.test(name)?data:content],{type:type+';charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);toast('已下載 '+name);return;
+  }catch(e){}
+  const ta=document.getElementById('export-fallback');
+  if(ta){ta.hidden=false;ta.value=content;ta.focus();ta.select();toast('這裡無法直接下載，請複製文字框內容存成 '+name)}
+}
+
+/* ---------- routing ---------- */
+
+/* ---------- YouTube 即時搜尋 ---------- */
+let YT_KEY='';
+const YT_BASE='https://www.googleapis.com/youtube/v3/';
+const NOT_KOL=/官方|official|音樂|music|records|唱片|娛樂|entertainment|新聞|news|電視台|政府|部$|署|局$|協會|基金會|公司|集團|大學|醫院|vevo| - topic$/i;
+const PROMO_TAG=/留言|訂閱|蝦皮|商城|連結|合作|贊助|優惠|折扣|團購|抽獎|頻道|官網|line|ig|fb/i;
+const SIMPLIFIED=new Set('们这个说为东国时会来对发经过见长门问间关头实现点学书车马鸟龙电视听让给还没认气热习无边应该样产业专营养饮药医疗护体动运练节脑颈壳杨级际软件画视频');
+const STOP_TAGS=new Set(['vlog','youtube','youtuber','shorts','short','台灣','taiwan','tw','影片','video','推薦','分享','教學','日常','生活','記錄','开箱','開箱','hd','4k','直播','live','ep','免費']);
+const TOPIC_ZH={Health:'健康',Physical_fitness:'健身',Sport:'運動',Food:'美食',Tourism:'旅遊',Technology:'科技',Fashion:'時尚',Physical_attractiveness:'美妝','Lifestyle_(sociology)':'生活風格',Video_game_culture:'遊戲',Hobby:'嗜好',Pet:'寵物',Vehicle:'汽車',Knowledge:'知識'};
+let ytResults=[],ytGuests={};
+const hasCJK=t=>/[一-鿿]/.test(t||'');
+function isSimplified(t){const c=(t||'').match(/[一-鿿]/g)||[];const h=c.filter(x=>SIMPLIFIED.has(x)).length;return h>=3&&h/Math.max(1,c.length)>.03}
+const estimatePrice=subs=>Math.round((8000+subs*.25)/1000)*1000;
+const vText=v=>(v.title+' '+v.tags.join(' ')+' '+v.desc).toLowerCase();
+async function ytGet(path,params){
+  const u=new URL(YT_BASE+path);
+  Object.entries({...params,key:YT_KEY}).forEach(([k,v])=>u.searchParams.set(k,v));
+  let r;
+  try{r=await fetch(u.toString())}catch(e){const err=new Error('network');err.network=true;throw err}
+  const d=await r.json().catch(()=>({}));
+  if(d.error){const reason=(d.error.errors&&d.error.errors[0]&&d.error.errors[0].reason)||'';
+    throw new Error(reason==='quotaExceeded'?'今天的 API 額度用完了，明天再試':reason==='keyInvalid'||/API key not valid/.test(d.error.message)?'API key 不正確':(d.error.message||'YouTube API 錯誤'))}
+  return d;
+}
+function ytNetworkMsg(){return '這個頁面無法連到 YouTube（可能被所在平台的安全設定擋住）。可以到「資料與模型」頁按「下載這個網頁」，在自己電腦用瀏覽器打開就能使用這個功能；或繼續用 Python 程式匯入 CSV。'}
+function extractTags(videos,keywords,chTitle,topics){
+  const counts={},kw=keywords.map(k=>k.toLowerCase()),ct=chTitle.toLowerCase();
+  videos.forEach(v=>{
+    const ws=new Set(v.tags.map(t=>t.trim().replace(/^#/,'')));
+    ((v.title+' '+v.desc).match(/#([^\s#]{2,12})/g)||[]).forEach(h=>ws.add(h.slice(1)));
+    ws.forEach(w=>{const l=w.toLowerCase();
+      if(w.length<2||w.length>12||STOP_TAGS.has(l)||PROMO_TAG.test(w)||isSimplified(w)||l.includes(ct)||(ct.includes(l)&&!kw.includes(l)))return;
+      counts[w]=(counts[w]||0)+1});
+  });
+  const common=Object.entries(counts).filter(x=>x[1]>=2).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  const matched=keywords.filter(k=>videos.some(v=>vText(v).includes(k.toLowerCase())));
+  const out=[];
+  [...matched,...common,...topics.map(t=>TOPIC_ZH[t]).filter(Boolean)].forEach(t=>{if(!out.some(x=>x.toLowerCase()===t.toLowerCase()))out.push(t)});
+  return out.slice(0,8);
+}
+function setProg(text,frac){
+  document.getElementById('yt-prog').innerHTML=esc(text)+(frac!=null?`<div class="bar"><span style="width:${(frac*100).toFixed(0)}%"></span></div>`:'');
+}
+async function ytSearch(){
+  YT_KEY=document.getElementById('yt-key').value.trim();
+  const out=document.getElementById('yt-out');
+  if(!YT_KEY){toast('請先輸入 API key');return}
+  const q=document.getElementById('yt-q').value.trim();
+  if(!q){toast('請輸入搜尋關鍵字');return}
+  const words=splitTags(document.getElementById('yt-words').value).length?splitTags(document.getElementById('yt-words').value):splitTags(q);
+  const negs=splitTags(document.getElementById('yt-negs').value);
+  const label=document.getElementById('yt-label').value.trim()||words[0]||q;
+  const female=clamp(parseFloat(document.getElementById('yt-female').value)||50);
+  const age=document.getElementById('yt-age').value;
+  const want=Math.max(1,Math.min(30,parseInt(document.getElementById('yt-want').value)||15));
+  const minSubs=Math.max(0,parseInt(document.getElementById('yt-min').value)||0);
+  const negHit=t=>negs.some(n=>t.toLowerCase().includes(n.toLowerCase()));
+  const musicOk=words.some(w=>w.includes('音樂')||/music/i.test(w));
+  const btn=document.getElementById('yt-go');btn.disabled=true;out.innerHTML='';
+  const excluded=[];
+  try{
+    setProg(`搜尋「${q}」相關影片中…`,.05);
+    const hits={};let token=null;
+    for(let i=0;i<2;i++){
+      const p={part:'snippet',q,type:'video',regionCode:'TW',relevanceLanguage:'zh-Hant',maxResults:50};
+      if(token)p.pageToken=token;
+      const r=await ytGet('search',p);
+      (r.items||[]).forEach(it=>{const c=it.snippet.channelId;hits[c]=(hits[c]||0)+1});
+      token=r.nextPageToken;if(!token)break;
+    }
+    const ids=Object.keys(hits);
+    if(!ids.length){setProg('找不到相關影片，換個關鍵字試試。');return}
+    setProg('讀取頻道資料中…',.15);
+    const chans=[];
+    for(let i=0;i<ids.length;i+=50){const r=await ytGet('channels',{part:'snippet,statistics,contentDetails,topicDetails,status',id:ids.slice(i,i+50).join(',')});chans.push(...(r.items||[]))}
+    const pre=[];
+    chans.forEach(ch=>{
+      const st=ch.statistics||{},sn=ch.snippet||{},title=sn.title||'',desc=sn.description||'';
+      if(st.hiddenSubscriberCount)return;
+      const subs=+st.subscriberCount||0;if(subs<minSubs)return;
+      if(sn.country&&sn.country!=='TW')return excluded.push([title,'頻道地區不是台灣']);
+      if(!hasCJK(title+desc))return excluded.push([title,'不是中文頻道']);
+      if(isSimplified(title+desc))return excluded.push([title,'以簡體中文為主']);
+      if(ch.status&&ch.status.madeForKids)return excluded.push([title,'兒童頻道']);
+      if(negs.length&&negHit(title+' '+desc))return excluded.push([title,'頻道名稱或簡介含排除詞']);
+      if(NOT_KOL.test(title))return excluded.push([title,'官方／媒體／機構帳號']);
+      const topics=((ch.topicDetails||{}).topicCategories||[]).map(u=>u.split('/').pop());
+      if(!musicOk&&topics.length&&topics.every(t=>/music/i.test(t)))return excluded.push([title,'音樂頻道']);
+      pre.push({ch,subs,hits:hits[ch.id],topics,chMatch:words.some(w=>(title+desc).toLowerCase().includes(w.toLowerCase()))});
+    });
+    pre.sort((a,b)=>(b.hits-a.hits)||(b.chMatch-a.chMatch)||(b.subs-a.subs));
+    const check=pre.slice(0,Math.max(want*2,20));
+    const scored=[];
+    for(let i=0;i<check.length;i++){
+      const c=check[i],title=c.ch.snippet.title;
+      setProg(`檢查近期影片內容：${title}（${i+1}/${check.length}）`,.2+.8*i/check.length);
+      try{
+        const pl=await ytGet('playlistItems',{part:'contentDetails',playlistId:c.ch.contentDetails.relatedPlaylists.uploads,maxResults:12});
+        const items=pl.items||[];if(!items.length){excluded.push([title,'沒有近期影片']);continue}
+        const times=items.map(x=>x.contentDetails.videoPublishedAt).filter(Boolean).map(t=>new Date(t));
+        const vs=await ytGet('videos',{part:'snippet,statistics,status',id:items.map(x=>x.contentDetails.videoId).join(',')});
+        const vids=(vs.items||[]).map(v=>({title:v.snippet.title||'',tags:v.snippet.tags||[],desc:(v.snippet.description||'').slice(0,400),full:(v.snippet.description||'').slice(0,3000),cat:v.snippet.categoryId,kids:!!(v.status&&v.status.madeForKids),
+          views:+v.statistics.viewCount||0,likes:v.statistics.likeCount!=null?+v.statistics.likeCount:null,comments:v.statistics.commentCount!=null?+v.statistics.commentCount:null}));
+        if(!vids.length){excluded.push([title,'沒有近期影片']);continue}
+        const frac=f=>vids.filter(f).length/vids.length;
+        if(isSimplified(vids.map(v=>v.title).join(' '))){excluded.push([title,'影片以簡體中文為主']);continue}
+        if(!musicOk&&frac(v=>v.cat==='10')>=.5){excluded.push([title,'近期影片多為音樂']);continue}
+        if(frac(v=>v.cat==='25')>=.5){excluded.push([title,'近期影片多為新聞']);continue}
+        if(frac(v=>v.kids)>=.5){excluded.push([title,'兒童頻道']);continue}
+        if(negs.length&&frac(v=>negHit(vText(v)))>=.3){excluded.push([title,'近期影片常出現排除詞']);continue}
+        const share=frac(v=>words.some(w=>vText(v).includes(w.toLowerCase()))&&!(negs.length&&negHit(vText(v))));
+        if(share<.25){excluded.push([title,'近期影片提到相關詞的比例太低']);continue}
+        const avgOf=a=>{a=a.filter(x=>x!=null);return a.length?Math.round(a.reduce((s,x)=>s+x,0)/a.length):0};
+        const now=Date.now();
+        c.data={avg_views:avgOf(vids.map(v=>v.views)),avg_likes:avgOf(vids.map(v=>v.likes)),avg_comments:avgOf(vids.map(v=>v.comments)),posts_30d:times.filter(t=>now-t<=30*864e5).length};
+        c.share=share;c.score=3*share+.5*Math.min(c.hits,3)+(c.chMatch?1:0);
+        c.tags=extractTags(vids,words,title,c.topics);
+        {const own=findIgHandles(c.ch.snippet.description||''),cnt=countIgHandles(vids.map(v=>v.full));
+         const freq=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
+         c.ig=own[0]||(freq.length&&freq[0][1]>=Math.max(2,vids.length*.5)?freq[0][0]:'');
+         c.guests=freq.map(x=>x[0]).filter(h=>h!==c.ig&&!own.includes(h));}
+        scored.push(c);
+      }catch(e){if(e.network)throw e;excluded.push([title,'讀取失敗']);}
+    }
+    scored.sort((a,b)=>(b.score-a.score)||(b.subs-a.subs));
+    const rmKeys=new Set(state.removed.map(r=>r.key));
+    ytGuests={};
+    scored.forEach(c=>(c.guests||[]).forEach(h=>{(ytGuests[h]=ytGuests[h]||new Set()).add(c.ch.snippet.title)}));
+    ytResults=scored.slice(0,want).map(c=>{
+      const sn=c.ch.snippet,handle=(sn.customUrl||c.ch.id).replace(/^@/,'');
+      const k={id:'y'+uid(),name:sn.title,handle,platform:'YouTube',category:label,tags:c.tags,followers:c.subs,...c.data,growth_30d:0,
+        price:estimatePrice(c.subs),female_pct:female,main_age:age,source:`YouTube API ${today()}（報價與受眾為估計）`,ig:c.ig||''};
+      return {k,ig:c.ig,share:c.share,removed:rmKeys.has(kolKey(k)),exists:state.kols.some(x=>kolKey(x)===kolKey(k))};
+    });
+    setProg(`完成：找到 ${ytResults.length} 位，排除 ${excluded.length} 個頻道。`,1);
+    renderYtResults(excluded);
+  }catch(e){
+    setProg('');
+    out.innerHTML=`<div class="empty"><p>${esc(e.network?ytNetworkMsg():e.message)}</p></div>`;
+  }finally{btn.disabled=false}
+}
+function renderYtResults(excluded){
+  const out=document.getElementById('yt-out');
+  const groups={};excluded.forEach(([t,w])=>(groups[w]=groups[w]||[]).push(t));
+  const exHtml=excluded.length?`<details style="margin-top:16px"><summary class="hint" style="cursor:pointer">已排除 ${excluded.length} 個頻道（點開看原因）</summary><ul class="ex">${Object.entries(groups).sort((a,b)=>b[1].length-a[1].length).map(([w,n])=>`<li>${esc(w)}：${n.slice(0,5).map(esc).join('、')}${n.length>5?` 等 ${n.length} 個`:''}</li>`).join('')}</ul></details>`:'';
+  if(!ytResults.length){out.innerHTML=`<div class="empty"><p>沒有符合條件的頻道。可以換關鍵字、多給幾個相關詞，或降低最少訂閱數。</p></div>${exHtml}`;return}
+  out.innerHTML=`<div class="panel"><div class="inline" style="justify-content:space-between"><h3 style="margin:0">搜尋結果</h3>
+    <div class="inline"><button class="btn small" id="yt-all">全選</button><button class="btn primary" id="yt-add">加入勾選的 KOL</button></div></div>
+    <div class="scroll" style="margin-top:12px"><table class="t"><tr><th class="ck"></th><th>頻道</th><th class="n">訂閱</th><th class="n">平均觀看</th><th class="n">內容相關</th><th class="n">估計報價</th><th>標籤</th><th>IG</th></tr>
+    ${ytResults.map((r,i)=>`<tr><td class="ck"><input type="checkbox" data-yi="${i}" ${r.removed?'':'checked'} aria-label="選取 ${esc(r.k.name)}"></td>
+      <td><strong>${esc(r.k.name)}</strong>${r.exists?' <span class="tag">已在資料中，會更新</span>':''}${r.removed?' <span class="risk mid">曾被刪除</span>':''}<br><a class="hint" href="https://www.youtube.com/@${encodeURIComponent(r.k.handle)}" target="_blank" rel="noopener">@${esc(r.k.handle)}</a></td>
+      <td class="n">${fmtW(r.k.followers)}</td><td class="n">${fmtW(r.k.avg_views)}</td><td class="n">${pct(r.share,0)}</td><td class="n">NT$${fmt(r.k.price)}</td>
+      <td><span class="tags">${r.k.tags.slice(0,4).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</span></td>
+      <td>${r.ig?`<a class="hint" href="https://www.instagram.com/${encodeURIComponent(r.ig)}/" target="_blank" rel="noopener">@${esc(r.ig)}</a>`:'<span class="hint">—</span>'}</td></tr>`).join('')}
+    </table></div>${(()=>{const own=new Set(ytResults.map(r=>r.ig).filter(Boolean));const g=Object.keys(ytGuests).filter(h=>!own.has(h));return g.length?`<div class="inline" style="margin-top:12px"><button class="btn" id="yt-guests-ig">把影片裡提到的 ${g.length} 個其他 IG 帳號帶到「Instagram 抓取」</button><span class="hint">來賓、合作對象、被推薦的創作者，很多人沒有自己的 YouTube</span></div>`:''})()}${ytResults.some(r=>r.ig)?`<div class="inline" style="margin-top:12px"><button class="btn" id="yt-to-ig">把找到的 ${ytResults.filter(r=>r.ig).length} 個 IG 帳號帶到「Instagram 抓取」</button><span class="hint">從頻道簡介和影片說明裡的 IG 連結找到的</span></div>`:''}${exHtml}</div>`;
+  const gBtn=document.getElementById('yt-guests-ig');
+  if(gBtn)gBtn.onclick=()=>{const own=new Set(ytResults.map(r=>r.ig).filter(Boolean));sendHandlesToIg(Object.entries(ytGuests).filter(([h])=>!own.has(h)).sort((a,b)=>b[1].size-a[1].size).map(x=>x[0]).slice(0,50),document.getElementById('yt-label').value.trim(),document.getElementById('yt-words').value.trim(),document.getElementById('yt-negs').value.trim())};
+  const toIg=document.getElementById('yt-to-ig');
+  if(toIg)toIg.onclick=()=>sendHandlesToIg(ytResults.filter(r=>r.ig).map(r=>r.ig),document.getElementById('yt-label').value.trim(),document.getElementById('yt-words').value.trim(),document.getElementById('yt-negs').value.trim());
+  document.getElementById('yt-all').onclick=()=>out.querySelectorAll('[data-yi]').forEach(c=>c.checked=true);
+  document.getElementById('yt-add').onclick=()=>{
+    const pick=[...out.querySelectorAll('[data-yi]:checked')].map(c=>ytResults[+c.dataset.yi]);
+    if(!pick.length){toast('沒有勾選任何頻道');return}
+    let added=0,updated=0;
+    pick.forEach(r=>{
+      const key=kolKey(r.k);state.removed=state.removed.filter(x=>x.key!==key);
+      const i=state.kols.findIndex(x=>kolKey(x)===key);
+      if(i>=0){r.k.id=state.kols[i].id;state.kols[i]=r.k;updated++}else{state.kols.push(r.k);added++}
+      r.exists=true;r.removed=false;
+    });
+    persist();renderAll();renderYtResults(excluded);
+    toast(`已加入 ${added} 位、更新 ${updated} 位，到「推薦組合」就能用`);
+  };
+}
+document.getElementById('yt-go').onclick=ytSearch;
+document.getElementById('yt-test').onclick=async()=>{
+  YT_KEY=document.getElementById('yt-key').value.trim();
+  const m=document.getElementById('yt-test-msg');m.className='msg';
+  if(!YT_KEY){m.className='msg bad';m.textContent='請先輸入 API key。';return}
+  m.textContent='測試中…';
+  try{await ytGet('videoCategories',{part:'snippet',regionCode:'TW'});m.className='msg ok';m.textContent='連線成功，可以開始搜尋。'}
+  catch(e){m.className='msg bad';m.textContent=e.network?ytNetworkMsg():e.message}
+};
+
+
+/* ---------- 記住金鑰（選用，只存在這台裝置） ---------- */
+const SECRET_KEYS={yt:'kol-yt-key',ig:'kol-ig-token',gm:'kol-gm-key',gh:'kol-gh-token'};
+function loadSecret(kind){try{return localStorage.getItem(SECRET_KEYS[kind])||''}catch(e){return ''}}
+function saveSecret(kind,val,remember){try{if(remember&&val)localStorage.setItem(SECRET_KEYS[kind],val);else localStorage.removeItem(SECRET_KEYS[kind])}catch(e){}}
+function bindRemember(kind,inputId,boxId){
+  const inp=document.getElementById(inputId),box=document.getElementById(boxId);
+  const v=loadSecret(kind);if(v){inp.value=v;box.checked=true}
+  const sync=()=>saveSecret(kind,inp.value.trim(),box.checked);
+  box.addEventListener('change',sync);inp.addEventListener('change',sync);
+}
+
+/* ---------- Instagram ---------- */
+const IG_BASE='https://graph.facebook.com/v27.0/';
+let IG_TOKEN='',IG_ME=null,igResults=[],igExcluded=[];
+const estimatePriceIG=f=>Math.round((5000+f*.2)/1000)*1000;
+/* ---------- IG 額度管理：用量計數、帳號快取、被限制時保留進度並自動接續 ---------- */
+const IGQ_CALLS='kol-ig-calls',IGQ_BLOCK='kol-ig-block',IGQ_CACHE='kol-ig-cache',IGQ_ME='kol-ig-me';
+const IG_TTL_OK=3*864e5,IG_TTL_MISS=864e5,IG_HOUR_MAX=200;
+let igUsage=null,igCacheObj=null,igLast=null,igRunning=false;
+function lsGet(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function igCalls(){const now=Date.now();return lsGet(IGQ_CALLS,[]).filter(t=>now-t<36e5)}
+function igCountCall(){const a=igCalls();a.push(Date.now());lsSet(IGQ_CALLS,a)}
+function igBlockedUntil(){const b=lsGet(IGQ_BLOCK,0);return b>Date.now()?b:0}
+function igSetBlock(){
+  /* Meta 有給「還要等幾分鐘」就用它；沒有就用這台裝置最早一筆查詢滿一小時的時間估計（滾動一小時計算），最少 10 分鐘、最多 60 分鐘 */
+  let min=igUsage&&igUsage.wait;
+  if(!min){const a=igCalls();min=a.length?Math.ceil((a[0]+36e5-Date.now())/6e4):60;if(a.length<IG_HOUR_MAX*.6)min=60}
+  min=Math.max(10,Math.min(60,min||60));
+  lsSet(IGQ_BLOCK,Date.now()+min*6e4);
+}
+function igReadUsage(r){
+  try{
+    const a=r.headers.get('x-app-usage');
+    if(a){const j=JSON.parse(a);igUsage={...(igUsage||{}),pct:Math.max(j.call_count||0,j.total_time||0,j.total_cputime||0)}}
+    const b=r.headers.get('x-business-use-case-usage');
+    if(b){const j=JSON.parse(b);Object.values(j).flat().forEach(x=>{if(!x)return;const p=Math.max(x.call_count||0,x.total_time||0,x.total_cputime||0);igUsage={...(igUsage||{}),pct:Math.max(p,(igUsage&&igUsage.pct)||0),wait:x.estimated_time_to_regain_access||0}})}
+  }catch(e){}
+}
+function igRateMsg(){const b=igBlockedUntil();return `Instagram 暫時限制查詢（Meta 規定每小時大約 ${IG_HOUR_MAX} 次，滾動計算）。${b?`預計 ${hhmm(b)} 左右恢復。`:''}已經抓到的結果會保留，已查過的帳號也存在快取，之後再抓不會重複花額度。`}
+function igRateErr(){const e=new Error(igRateMsg());e.rate=true;return e}
+async function igGet(path,params){
+  if(igBlockedUntil())throw igRateErr();
+  const u=new URL(IG_BASE+path);
+  Object.entries({...params,access_token:IG_TOKEN}).forEach(([k,v])=>u.searchParams.set(k,v));
+  let r;
+  try{r=await fetch(u.toString())}catch(e){const err=new Error('network');err.network=true;throw err}
+  igCountCall();igReadUsage(r);
+  const d=await r.json().catch(()=>({}));
+  const c=d.error&&d.error.code;
+  if(d.error||r.status===429){
+    const err=new Error((d.error&&d.error.message)||'Instagram API 錯誤');err.code=c;err.sub=d.error&&d.error.error_subcode;
+    if(c===190){err.expired=true;err.message='權杖無效或已過期，請重新產生並延長成 60 天版本。'}
+    else if(r.status===429||[4,17,32,613].includes(c)||(c>=80000&&c<=80014)){err.rate=true;igSetBlock();err.message=igRateMsg()}
+    igQuotaRender();
+    throw err;
+  }
+  igQuotaRender();
+  return d;
+}
+/* 帳號快取：查過的帳號 3 天內直接用（查不到的記 1 天），存在這台裝置 */
+function igCache(){if(!igCacheObj)igCacheObj=lsGet(IGQ_CACHE,{});return igCacheObj}
+function igCacheGet(key,limit){
+  const e=igCache()[key];if(!e)return undefined;
+  const age=Date.now()-e.t;
+  if(e.v===null)return age<IG_TTL_MISS?null:undefined;
+  if(age>IG_TTL_OK)return undefined;
+  if(limit&&e.n<limit&&e.mc>e.n)return undefined;
+  return e.v;
+}
+function igCachePut(key,v,limit,mc){
+  const c=igCache();c[key]={t:Date.now(),n:limit||0,mc:mc||0,v};
+  let ks=Object.keys(c);
+  if(ks.length>400)ks.sort((a,b)=>c[a].t-c[b].t).slice(0,ks.length-400).forEach(k=>delete c[k]);
+  for(let i=0;i<6&&!lsSet(IGQ_CACHE,c);i++){ks=Object.keys(c).sort((a,b)=>c[a].t-c[b].t);ks.slice(0,Math.ceil(ks.length/3)).forEach(k=>delete c[k])}
+}
+function igSlim(bd){const m=(bd.media&&bd.media.data)||[];return {username:bd.username,name:bd.name,biography:bd.biography,followers_count:bd.followers_count,media_count:bd.media_count,media:{data:m.map(x=>({...x,caption:String(x.caption||'').slice(0,800)}))}}}
+function igQuotaRender(){
+  const el=document.getElementById('ig-quota');if(!el)return;
+  const n=igCalls().length,bu=igBlockedUntil(),cn=Object.keys(igCache()).filter(k=>!k.startsWith('seed:')).length;
+  let h=`這台裝置近一小時查了 <strong>${n}</strong> 次 Instagram（Meta 上限大約每小時 ${IG_HOUR_MAX} 次，用滾動一小時計算，iPad 等其他裝置用同一個 App 也會算進去）${igUsage&&igUsage.pct?`；Meta 回報目前用量 ${igUsage.pct}%`:''}。已快取 ${cn} 個帳號，3 天內再抓不花額度。`;
+  if(bu)h+=`<br><strong style="color:var(--bad,#b42318)">目前被限制，預計 ${hhmm(bu)} 左右恢復。</strong>${igLast?'這個頁面開著的話，恢復後會自動接著抓剩下的帳號。':''} <button class="btn small" id="ig-retry">現在試試</button>`;
+  else if(n>=IG_HOUR_MAX*.75)h+=' <strong>快到上限了，建議一次少抓幾個。</strong>';
+  el.innerHTML=h;
+  const b=document.getElementById('ig-retry');
+  if(b)b.onclick=()=>{lsSet(IGQ_BLOCK,0);igQuotaRender();if(igLast)igResume();else toast('已解除等待，可以再按一次抓取試試')};
+}
+function igResume(){if(!igLast||!IG_ME||igRunning)return;const l=igLast;igLast=null;toast('Instagram 額度恢復了，接著抓剩下的帳號');l.fn(l.opts)}
+setInterval(()=>{igQuotaRender();if(igLast&&IG_ME&&!igRunning&&!igBlockedUntil())igResume()},30000);
+function parseIgHandles(text){
+  const out=[];
+  String(text||'').split(/[\s,，、;；]+/).forEach(t=>{
+    t=t.trim();if(!t)return;
+    const m=t.match(/instagram\.com\/([A-Za-z0-9._]+)/i);
+    let h=(m?m[1]:t).replace(/^@/,'').replace(/[/?#].*$/,'').toLowerCase();
+    if(!/^[a-z0-9._]{1,30}$/.test(h)||['p','reel','reels','explore','stories','tv'].includes(h))return;
+    if(!out.includes(h))out.push(h);
+  });
+  return out;
+}
+function findIgHandles(text){
+  const out=[],bad=['p','reel','reels','explore','stories','tv','accounts','com','www','https','http'];
+  const add=h=>{h=(h||'').toLowerCase().replace(/\.+$/,'');if(h.length>=2&&/^[a-z0-9._]+$/.test(h)&&!bad.includes(h)&&!out.includes(h))out.push(h)};
+  const t=text||'';let m;
+  const re1=/instagram\.com\/([A-Za-z0-9._]+)/gi;while((m=re1.exec(t)))add(m[1]);
+  const re2=/(?:\bIG|Instagram|ＩＧ)\s*(?:帳號)?\s*[:：]?\s*@([A-Za-z0-9._]{2,30})/gi;while((m=re2.exec(t)))add(m[1]);
+  const re3=/(?:\bIG|Instagram|ＩＧ)\s*(?:帳號)?\s*[:：]\s*([A-Za-z0-9._]{2,30})/gi;while((m=re3.exec(t)))add(m[1]);
+  return out;
+}
+function countIgHandles(texts){const c={};texts.forEach(t=>findIgHandles(t).forEach(h=>c[h]=(c[h]||0)+1));return c}
+const normHandle=h=>String(h||'').toLowerCase().replace(/[._\d]/g,'');
+function looksLikeAlias(h,name,seedHandles,seedNames){
+  const n=normHandle(h);
+  for(const s of seedHandles){const m=normHandle(s);if(m.length>=4&&n.length>=4&&(n.includes(m)||m.includes(n)))return s}
+  const nm=String(name||'').trim().toLowerCase();
+  if(nm.length>=2)for(const [s,sn] of Object.entries(seedNames)){const x=String(sn||'').trim().toLowerCase();if(x.length>=2&&(nm===x||(x.length>=3&&nm.includes(x))||(nm.length>=3&&x.includes(nm))))return s}
+  return null;
+}
+function igStatus(html,cls){const m=document.getElementById('ig-conn-msg');m.className='msg'+(cls?' '+cls:'');m.innerHTML=html}
+async function igConnect(){
+  IG_TOKEN=document.getElementById('ig-token').value.trim();IG_ME=null;
+  igBusy(true);
+  if(!IG_TOKEN){igStatus('請先貼上權杖。','bad');return}
+  igStatus('連線中…');
+  const tk=IG_TOKEN.slice(-16),saved=lsGet(IGQ_ME,null);
+  if(saved&&saved.tk===tk&&saved.accts&&saved.accts.length&&(!saved.exp||saved.exp*1000>Date.now())){
+    const sel=document.getElementById('ig-acct'),accts=saved.accts;
+    sel.innerHTML=accts.map((a,i)=>`<option value="${i}">@${esc(a.username)}（粉專：${esc(a.page)}）</option>`).join('');
+    sel.parentElement.hidden=accts.length<2;sel.onchange=()=>{IG_ME=accts[+sel.value]};
+    IG_ME=accts[0];
+    const ds=saved.exp?(()=>{const dt=new Date(saved.exp*1000);return `，權杖 ${dt.getFullYear()}/${dt.getMonth()+1}/${dt.getDate()} 到期（剩 ${Math.round((saved.exp*1000-Date.now())/864e5)} 天）`})():'';
+    igStatus(`連線成功：@${esc(IG_ME.username)}${ds}。`,'ok');igBusy(false);igQuotaRender();return;
+  }
+  try{
+    const r=await igGet('me/accounts',{fields:'name,instagram_business_account{id,username}',limit:100});
+    const accts=(r.data||[]).filter(p=>p.instagram_business_account).map(p=>({page:p.name,id:p.instagram_business_account.id,username:p.instagram_business_account.username}));
+    if(!accts.length){igStatus((r.data||[]).length?'權杖可以用，但你的粉絲專頁都沒有連結 IG 專業帳號。請在 IG App 的「編輯個人檔案 → 粉絲專頁」連結後，重新產生權杖。':'權杖可以用，但查不到任何粉絲專頁。產生權杖時，授權視窗請選「所有粉絲專頁和 Instagram 帳號」，並確認有勾 business_management 權限。','bad');return}
+    const sel=document.getElementById('ig-acct');
+    sel.innerHTML=accts.map((a,i)=>`<option value="${i}">@${esc(a.username)}（粉專：${esc(a.page)}）</option>`).join('');
+    sel.parentElement.hidden=accts.length<2;
+    sel.onchange=()=>{IG_ME=accts[+sel.value]};
+    IG_ME=accts[0];
+    let exp='';
+    try{
+      const d=await igGet('debug_token',{input_token:IG_TOKEN});
+      const t=d.data&&d.data.expires_at;
+      if(t===0||t>Date.now()/1000+86400)lsSet(IGQ_ME,{tk,accts,exp:t||0});
+      if(t===0)exp='，權杖不會過期';
+      else if(t){const days=(t*1000-Date.now())/864e5;const dt=new Date(t*1000);const ds=dt.getFullYear()+'/'+(dt.getMonth()+1)+'/'+dt.getDate();
+        exp=days<1?`。<strong>注意：這是短效權杖，大約 ${Math.max(1,Math.round(days*24*60))} 分鐘後過期</strong>，請照下方說明延長成 60 天版本`:`，權杖 ${ds} 到期（剩 ${Math.round(days)} 天）`}
+    }catch(e){}
+    igStatus(`連線成功：@${esc(IG_ME.username)}${exp}。`,exp.includes('注意')?'bad':'ok');
+    igBusy(false);
+  }catch(e){igStatus(esc(e.network?'無法連到 Instagram，請確認網路，或改用 GitHub Pages 上的網址開啟這個系統。':e.message),'bad')}
+}
+const IG_POOL={"健身": ["mattcabfitness", "jharxx", "chingkunlin", "uooqer", "chu124_", "conni3wu", "_tao.190.tao_", "guo_017", "tedy_dddd", "angelina.liuu", "coco__0531", "jessicababyfat", "ashlee_xiu", "candice_sweatlife", "may8572fit", "melody.wan", "hannah_lovelife"], "美食": ["77.food", "thisiskenyoung", "wangfulichef", "aaaron1023", "smallhandcook", "7_food_020291", "missjoey__food", "bichon_poodle", "maylifestyle04_", "chen__roro", "be11e.food", "eden_0522", "traveggo", "bgirl_anlei", "cutemo.love.disney", "eat.1025", "solo_guide", "jk__foodie", "foodieyaya", "neru.foodie"], "旅遊": ["yuting._.1108", "meimeeiiiiiiii", "gracetseng_0821", "witandfolly", "madvnz", "ygt1016", "bb211019", "annyu_liao", "golden___trip", "tai_chi___", "charmianchen", "ninawayliu", "qiuung", "alexhuang1221", "jaydenpax", "xtrachicha", "cathy2wildddd", "g_______v_______g"], "爬山": ["hiimpoca", "chris.in.taiwan", "cathy2wildddd", "omgitsunny", "alexhuang1221", "ninawayliu", "hersh__man", "zonaaa_____", "andrina_wild"], "遊戲": ["joemanweng", "sandykaka_", "xu_m1d", "miao11255", "angel20739", "senyeyezi", "asukachan0613", "a227795", "bimay_nagging", "lingjiepan", "6tan"], "音樂": ["nickthereal4sho", "yogalin_official", "foolandidiot_official", "waynes_so_sad", "momanddad_band", "lynnemusicke", "justice_0611", "michaelpao0324", "djrara0626", "bboychoco", "bboybojin", "cutesww0125", "tingyuoo", "shinyyyq", "jouyangshiu"], "籃球": ["blackielovelife", "jlin7"]};
+/* 候選人資料庫 = 內建 + 使用者驗證通過後加入的（存在 state.poolExtra，會同步） */
+function poolAll(){
+  const out={};
+  Object.entries(IG_POOL).forEach(([k,v])=>out[k]=[...v]);
+  Object.entries(state.poolExtra||{}).forEach(([k,v])=>{out[k]=out[k]||[];v.forEach(h=>{if(!out[k].includes(h))out[k].push(h)})});
+  return out;
+}
+function poolHas(h){h=String(h||'').toLowerCase();return Object.values(poolAll()).some(v=>v.includes(h))}
+function poolLearn(list){
+  state.poolExtra=state.poolExtra||{};let n=0;
+  list.forEach(({cat,h})=>{h=String(h).toLowerCase();if(!cat||poolHas(h))return;(state.poolExtra[cat]=state.poolExtra[cat]||[]).push(h);n++});
+  if(n)igPoolRender();
+  return n;
+}
+function igPoolRender(){
+  const sel=document.getElementById('ig-pool'),cur=sel.value,all=poolAll();
+  sel.innerHTML=Object.entries(all).map(([k,v])=>{const ex=((state.poolExtra||{})[k]||[]).length;return `<option value="${esc(k)}">${esc(k)}（${v.length}${ex?`，含新增 ${ex}`:''}）</option>`}).join('');
+  if(cur&&all[cur])sel.value=cur;
+}
+function igPoolInit(){
+  const sel=document.getElementById('ig-pool');
+  igPoolRender();
+  if(0)sel.innerHTML=Object.entries(IG_POOL).map(([k,v])=>`<option value="${esc(k)}">${esc(k)}（${v.length}）</option>`).join('');
+  document.getElementById('ig-pool-load').onclick=()=>{
+    const k=sel.value,ta=document.getElementById('ig-list'),all=poolAll();
+    ta.value=all[k].join('\n');document.getElementById('ig-label').value=k;
+    toast(`已載入「${k}」${all[k].length} 個帳號，按「抓取清單上的帳號」`);
+  };
+}
+/* Wikidata：用人名查公開登記的 Instagram 帳號（屬性 P2003），免費、可從網頁直接呼叫 */
+async function wikidataIG(names){
+  const uniq=[...new Set(names.map(n=>String(n||'').trim()).filter(n=>n.length>=2&&n.length<=40))].slice(0,60);
+  if(!uniq.length)return {};
+  const lit=n=>JSON.stringify(n);
+  const vals=uniq.map(n=>['zh','zh-tw','zh-hant','en'].map(l=>`${lit(n)}@${l}`).join(' ')).join(' ');
+  const q=`SELECT ?name ?ig WHERE { VALUES ?name { ${vals} } ?item rdfs:label|skos:altLabel ?name . ?item wdt:P2003 ?ig . } LIMIT 300`;
+  try{
+    const r=await fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q),{headers:{Accept:'application/sparql-results+json'}});
+    const d=await r.json();const out={};
+    (d.results&&d.results.bindings||[]).forEach(b=>{const n=b.name.value,h=String(b.ig.value).toLowerCase().replace(/^@/,'');if(/^[a-z0-9._]{1,30}$/.test(h))(out[n]=out[n]||[]).includes(h)||(out[n]=out[n]||[]).push(h)});
+    return out;
+  }catch(e){return {}}
+}
+/* AI 說的人名跟實際帳號對不對得上：避免 AI 把網紅配到同名路人的帳號 */
+function nameMatches(claimed,bd){
+  const c=String(claimed||'').toLowerCase().replace(/\s+/g,'');
+  if(c.length<2)return true;
+  const real=((bd.name||'')+' '+(bd.username||'')+' '+(bd.biography||'')).toLowerCase();
+  const cjk=c.match(/[\u4e00-\u9fff]/g)||[];
+  if(cjk.length>=2){const hit=cjk.filter(ch=>real.includes(ch)).length;return hit>=Math.min(2,cjk.length)}
+  const toks=c.split(/[^a-z0-9]+/).filter(t=>t.length>=3);
+  return !toks.length||toks.some(t=>real.replace(/[^a-z0-9]/g,'').includes(t));
+}
+function igCtx(){
+  const words=splitTags(document.getElementById('ig-words').value);
+  const negs=splitTags(document.getElementById('ig-negs').value);
+  return {words,negs,label:document.getElementById('ig-label').value.trim()||words[0]||'Instagram',
+    female:clamp(parseFloat(document.getElementById('ig-female').value)||50),age:document.getElementById('ig-age').value,
+    negHit:t=>negs.some(n=>t.toLowerCase().includes(n.toLowerCase())),
+    minF:Math.max(0,parseInt(document.getElementById('ig-minf').value)||0),maxF:parseInt(document.getElementById('ig-maxf').value)||0,
+    twOnly:document.getElementById('ig-tw').checked};
+}
+/* 判斷帳號是不是台灣創作者：看文字的語言與地名 */
+function igRegion(text){
+  const t=String(text||'');
+  const kana=(t.match(/[\u3040-\u30ff]/g)||[]).length,hangul=(t.match(/[\uac00-\ud7af]/g)||[]).length,thai=(t.match(/[\u0e00-\u0e7f]/g)||[]).length;
+  const cjk=(t.match(/[\u4e00-\u9fff]/g)||[]).length,latin=(t.match(/[A-Za-z]/g)||[]).length;
+  const twCue=/台灣|臺灣|台北|臺北|新北|桃園|台中|臺中|台南|臺南|高雄|新竹|基隆|宜蘭|花蓮|台東|屏東|嘉義|彰化|雲林|苗栗|南投|澎湖|金門|🇹🇼|taiwan|taipei|kaohsiung|taichung/i.test(t);
+  const hk=(t.match(/嘅|咗|唔|係咪|佢哋|喺|冇|啲|乜嘢|香港|hong ?kong/gi)||[]).length;
+  if(kana>=8&&kana>cjk*.2)return {bad:'看起來是日本創作者'};
+  if(hangul>=8)return {bad:'看起來是韓國創作者'};
+  if(thai>=8)return {bad:'看起來是泰國創作者'};
+  if(isSimplified(t))return {bad:'以簡體中文為主'};
+  if(hk>=3&&!twCue)return {bad:'看起來是香港創作者'};
+  if(cjk<15&&latin>60&&!twCue)return {bad:'貼文幾乎沒有中文，可能不是台灣創作者'};
+  return {bad:null,tw:twCue};
+}
+async function igRaw(h,limit,noCache){
+  const key=String(h).toLowerCase();
+  if(!noCache){const c=igCacheGet(key,limit);if(c!==undefined){igRaw.hits=(igRaw.hits||0)+1;return c}}
+  try{
+    const r=await igGet(IG_ME.id,{fields:`business_discovery.username(${h}){username,name,biography,followers_count,media_count,media.limit(${limit}){caption,like_count,comments_count,view_count,media_type,timestamp}}`});
+    const bd=r.business_discovery||null;
+    if(!noCache)igCachePut(key,bd?igSlim(bd):null,limit,bd&&bd.media_count);
+    return bd;
+  }catch(e){if(e.expired||e.rate||e.network)throw e;if(!noCache)igCachePut(key,null,limit);return null}
+}
+const AUTO_CATS=[
+  ['美妝保養',['美妝','彩妝','保養','化妝','口紅','唇膏','底妝','粉底','眼影','護膚','skincare','makeup','beauty','醫美','香水']],
+  ['時尚穿搭',['穿搭','ootd','時尚','fashion','outfit','服飾','搭配','style','包包','球鞋','sneaker']],
+  ['美食',['美食','餐廳','好吃','料理','食譜','吃貨','food','foodie','咖啡','甜點','小吃','火鍋','燒肉','拉麵','早午餐']],
+  ['旅遊',['旅遊','旅行','景點','travel','飯店','住宿','出國','日本','韓國','露營','trip']],
+  ['運動健身',['健身','重訓','運動','跑步','fitness','gym','workout','瑜珈','yoga','馬拉松','籃球','棒球','排球','羽球','橄欖球','衝浪']],
+  ['3C科技',['3c','科技','手機','iphone','電腦','筆電','耳機','tech','apple','android','平板','相機']],
+  ['遊戲',['遊戲','game','gaming','實況','電競','手遊','switch','ps5','steam','直播主']],
+  ['親子家庭',['寶寶','baby','親子','育兒','媽媽','爸爸','小孩','孩子','家庭','懷孕','女兒','兒子','老婆','老公']],
+  ['寵物',['貓咪','狗狗','寵物','毛孩','cat','dog','pet','喵','汪','柴犬','柯基']],
+  ['汽車',['汽車','跑車','改裝','重機','摩托車','機車','car','車評','試駕']],
+  ['音樂',['音樂','唱歌','演唱會','新歌','music','cover','樂團','mv','專輯','巡演']],
+  ['搞笑娛樂',['搞笑','短劇','惡搞','迷因','喜劇','爆笑','整人','綜藝','節目','演員','幕後','新片','電影','戲劇']],
+  ['攝影',['攝影','photography','拍照','portrait','底片','攝影師','photographer']]
+];
+function autoCategory(text){
+  const t=String(text||'').toLowerCase();let best=null,bestN=0;
+  AUTO_CATS.forEach(([cat,kws])=>{let n=0;kws.forEach(k=>{let i=0;while((i=t.indexOf(k,i))!==-1){n++;i+=k.length}});if(n>bestN){bestN=n;best=cat}});
+  return bestN>=2?best:'其他／未分類';
+}
+const BRAND_NAME=/官方|official|旗艦|門市|有限公司|公司|集團|品牌|brand|store|shop|商行|專賣|購物|mall|_tw$|\.tw$|taiwan$|hotel|飯店|診所|clinic|醫美|餐廳|cafe|咖啡廳|酒店|樂園|百貨|銀行|電信|基金會|協會|學校|大學|news|新聞|media|雜誌|magazine|電視|records|唱片|娛樂公司|經紀/i;
+const BRAND_BIO=/官方帳號|官方instagram|official account|營業時間|門市|訂購|客服|官網|有限公司|地址|預約|訂位|訂房|shopee|蝦皮|免運|line@|統編|服務專線|聯絡電話|分店|全台|新品上市|旗下/i;
+function looksLikeBrand(bd){
+  const name=(bd.name||'')+' '+(bd.username||''),bio=bd.biography||'';
+  if(BRAND_NAME.test(name))return '公司／品牌／店家（名稱判斷）';
+  if(BRAND_BIO.test(bio))return '公司／品牌／店家（簡介判斷）';
+  return null;
+}
+function igEvaluate(bd,ctx){
+  const {words,negs,negHit}=ctx;
+  const media=((bd.media&&bd.media.data)||[]).slice(0,12);
+  const name=bd.name||bd.username,bio=bd.biography||'';
+  if(!media.length)return {ex:[name,'沒有公開貼文']};
+  const posts=media.map(m=>({title:m.caption||'',tags:[],desc:'',likes:m.like_count,comments:m.comments_count,views:m.view_count,time:m.timestamp?new Date(m.timestamp.replace(/\+0000$/,'Z')):null}));
+  if(isSimplified(posts.map(p=>p.title).join(' ')+bio))return {ex:[name,'以簡體中文為主']};
+  const fc=bd.followers_count||0,flags=[];
+  if(ctx.minF&&fc<ctx.minF)flags.push(`粉絲數 ${fmt(fc)}，低於下限`);
+  if(ctx.maxF&&fc>ctx.maxF)flags.push(`粉絲數 ${fmtW(fc)}，高於上限`);
+  if(ctx.twOnly){const rg=igRegion(name+'\n'+bio+'\n'+posts.map(p=>p.title).join('\n'));if(rg.bad)flags.push(rg.bad)}
+  if(flags.length&&ctx.hard)return {ex:[name,flags[0].replace(/粉絲數 [\d,.萬]+，/,'粉絲數')]};
+  if(negs.length&&negHit(name+' '+bio))return {ex:[name,'名稱或簡介含排除詞']};
+  if(NOT_KOL.test(name)&&!NOT_KOL.test(ctx.words.join(' ')))return {ex:[name,'官方／媒體／機構帳號']};
+  const frac=f=>posts.filter(f).length/posts.length;
+  if(negs.length&&frac(p=>negHit(p.title))>=.3)return {ex:[name,'近期貼文常出現排除詞']};
+  let share=null;
+  if(words.length){
+    share=frac(p=>words.some(w=>p.title.toLowerCase().includes(w.toLowerCase()))&&!(negs.length&&negHit(p.title)));
+    var low=share<.25&&!words.some(w=>(name+' '+bio).toLowerCase().includes(w.toLowerCase()));
+    if(low&&ctx.strict)return {ex:[name,'近期貼文提到相關詞的比例太低']};
+  }
+  const avgOf=a=>{a=a.filter(x=>x!=null);return a.length?Math.round(a.reduce((s,x)=>s+x,0)/a.length):null};
+  const likes=avgOf(posts.map(p=>p.likes)),comments=avgOf(posts.map(p=>p.comments)),views=avgOf(posts.map(p=>p.views));
+  const estViews=views==null,now=Date.now(),f=bd.followers_count||0;
+  const auto=ctx.auto?autoCategory(posts.map(p=>p.title).join('\n')+'\n'+bio+'\n'+bio):null;
+  const k={id:'g'+uid(),name,handle:bd.username,platform:'IG',category:auto||ctx.label,tags:extractTags(posts,words,bd.username,[]).filter(t=>!(name.length>=2&&t.toLowerCase().includes(name.toLowerCase()))),
+    followers:f,avg_views:estViews?(likes||0)*10:views,avg_likes:likes||0,avg_comments:comments||0,
+    posts_30d:posts.filter(p=>p.time&&now-p.time<=30*864e5).length,growth_30d:0,
+    price:estimatePriceIG(f),female_pct:ctx.female,main_age:ctx.age,
+    source:`Instagram API ${today()}（報價與受眾為估計${estViews?'，觀看數以按讚 ×10 估計':''}）`};
+  if(auto&&auto!=='其他／未分類'&&!k.tags.includes(auto))k.tags.unshift(auto);
+  return {ok:{k,share,estViews,low:!!low,flags,raw:{bio,caps:posts.map(p=>p.title)}}};
+}
+function igApplyAiRegion(found,ctx){
+  if(!ctx.twOnly)return;
+  for(let i=found.length-1;i>=0;i--){const r=found[i];if(r.notTW){if(ctx.hard){igExcluded.push([r.k.name,'AI 判斷不是台灣創作者'+(r.notTW!==true?`（${r.notTW}）`:'')]);found.splice(i,1)}else r.flags=(r.flags||[]).concat(['AI 判斷不是台灣創作者'])}}
+}
+function igProg(t,f){document.getElementById('ig-prog').innerHTML=esc(t)+(f!=null?`<div class="bar"><span style="width:${(f*100).toFixed(0)}%"></span></div>`:'')}
+function igFinish(found,mode,extra){
+  const rmKeys=new Set(state.removed.map(r=>r.key));
+  igResults=found.map(r=>({...r,removed:rmKeys.has(kolKey(r.k)),exists:state.kols.some(x=>kolKey(x)===kolKey(r.k))}));
+  igMode=mode;
+  igProg(extra||`完成：抓到 ${igResults.length} 位，排除 ${igExcluded.length} 個帳號。`,1);
+  renderIgResults();
+}
+function igFail(e){
+  igProg('');
+  document.getElementById('ig-out').innerHTML=`<div class="empty"><p>${esc(e.network?'無法連到 Instagram。':e.message)}</p></div>`;
+  if(e.expired){IG_ME=null;igStatus('權杖已過期，請重新產生後貼上，再按「連線」。','bad')}
+}
+function igBusy(on){igRunning=on;['ig-go','ig-snow'].forEach(id=>{document.getElementById(id).disabled=on||!IG_ME})}
+let igMode='fetch';
+async function igFetch(opts){
+  const o=(opts&&typeof opts==='object'&&'aiNeed' in opts)?opts:{};
+  if(!IG_ME){toast('請先按「連線」');return}
+  const handles=parseIgHandles(document.getElementById('ig-list').value).slice(0,50);
+  if(!handles.length){toast('請輸入至少一個 IG 帳號');return}
+  const ctx={...igCtx(),strict:false,auto:!document.getElementById('ig-label').value.trim(),hard:!!o.aiNeed};igBusy(true);document.getElementById('ig-out').innerHTML='';
+  const found=[];igExcluded=[];let stopped=0;igRaw.hits=0;igLast=null;
+  try{
+    for(let i=0;i<handles.length;i++){
+      const h=handles[i];igProg(`抓取 @${h}（${i+1}/${handles.length}）`,i/handles.length);
+      let bd;
+      try{bd=await igRaw(h,12)}catch(e){if(!e.rate)throw e;stopped=handles.length-i;break}
+      if(!bd){igExcluded.push([h,'找不到帳號，或不是商業／創作者帳號']);continue}
+      if(o.aiNames&&o.aiNames[h]&&!nameMatches(o.aiNames[h],bd)){igExcluded.push([`@${h}`,`跟 AI 說的人對不上（AI 說是「${o.aiNames[h]}」，實際是「${bd.name||bd.username}」）`]);continue}
+      const r=igEvaluate(bd,ctx);
+      if(r.ex){igExcluded.push(r.ex);continue}
+      r.ok.brand=looksLikeBrand(bd);found.push(r.ok);
+    }
+    if(o.aiReasons)found.forEach(r=>{const why=o.aiReasons[r.k.handle.toLowerCase()];if(why)r.aiReason=why});
+    found.forEach(r=>{const hl=r.k.handle.toLowerCase();r.src=(o.aiSrc&&o.aiSrc[hl])||(poolHas(hl)?'資料庫':'')});
+    await gmEnrich(found,o.aiNeed||document.getElementById('gm-need').value.trim()||ctx.words.join('、'));
+    igApplyAiRegion(found,ctx);
+    if(o.aiNeed)found.sort((a,b)=>b.k.followers-a.k.followers);
+    const hitTxt=igRaw.hits?`（其中 ${igRaw.hits} 個用快取，沒花額度）`:'';
+    if(stopped){igLast={fn:igFetch,opts:o};igFinish(found,o.aiNeed?'ai':'fetch',`先顯示已抓到的 ${found.length} 位${hitTxt}。還有 ${stopped} 個帳號沒抓：${igRateMsg()}恢復後${'這個頁面開著會自動接著抓'}，或到時候再按一次「抓取清單上的帳號」也可以。`)}
+    else igFinish(found,o.aiNeed?'ai':'fetch',`完成：抓到 ${found.length} 位，排除 ${igExcluded.length} 個帳號${hitTxt}。`);
+    return {stopped};
+  }catch(e){igFail(e)}finally{igBusy(false);igQuotaRender()}
+}
+/* 雪球式擴散：讀種子帳號的貼文，找出被 @ 標註的帳號，再逐一檢查是否同領域 */
+async function igSnowball(){
+  if(!IG_ME){toast('請先按「連線」');return}
+  const seeds=parseIgHandles(document.getElementById('ig-list').value).slice(0,15);
+  if(!seeds.length){toast('請先在清單放幾個種子帳號');return}
+  const ctx={...igCtx(),strict:false,auto:true,hard:true};
+  const maxCand=Math.max(5,Math.min(60,parseInt(document.getElementById('ig-max').value)||30));
+  igBusy(true);document.getElementById('ig-out').innerHTML='';igExcluded=[];
+  const known=new Set([...seeds,...state.kols.filter(k=>k.platform==='IG').map(k=>String(k.handle).toLowerCase())]);
+  const mentions={},seedNames={};let postsRead=0,seedsOk=0,textPosts=0,stopped=0,stopAt='';igRaw.hits=0;igLast=null;
+  try{
+    for(let i=0;i<seeds.length;i++){
+      const s=seeds[i];igProg(`讀取種子 @${s} 的貼文（${i+1}/${seeds.length}）`,.3*i/seeds.length);
+      /* 種子的掃描結果（只存被 @ 的帳號，不存整篇貼文）放快取，重跑不花額度 */
+      let sd=igCacheGet('seed:'+s);
+      if(sd===undefined){
+        let bd;
+        try{
+          bd=(await igRaw(s,50,true))||(await igRaw(s,25,true));
+          if(bd){
+            let caps=((bd.media&&bd.media.data)||[]).map(m=>m.caption||'');
+            let after=bd.media&&bd.media.paging&&bd.media.paging.cursors&&bd.media.paging.cursors.after;
+            for(let pg=0;pg<2&&after;pg++){
+              try{const r2=await igGet(IG_ME.id,{fields:`business_discovery.username(${s}){media.after(${after}).limit(50){caption}}`});
+                const m2=(r2.business_discovery&&r2.business_discovery.media)||{};const more=(m2.data||[]).map(m=>m.caption||'');
+                if(!more.length)break;caps=caps.concat(more);
+                after=m2.paging&&m2.paging.cursors&&m2.paging.cursors.after;
+              }catch(e){if(e.expired||e.network)throw e;break}
+            }
+            const text=caps.join('\n')+'\n'+(bd.biography||'');
+            const ms=new Set();(text.match(/@([A-Za-z0-9._]{2,30})/g)||[]).forEach(m=>{const h=m.slice(1).toLowerCase().replace(/\.+$/,'');if(h)ms.add(h)});
+            sd={username:bd.username,name:bd.name||'',n:caps.length,textN:caps.filter(c=>c.trim()).length,mentions:[...ms]};
+          }else sd=null;
+          igCachePut('seed:'+s,sd);
+        }catch(e){if(!e.rate)throw e;stopped=seeds.length-i;stopAt='seed';break}
+      }else igRaw.hits++;
+      if(!sd){igExcluded.push([s,'種子帳號查不到（要是商業或創作者帳號）']);continue}
+      seedsOk++;seedNames[s]=sd.name;postsRead+=sd.n;textPosts+=sd.textN;
+      sd.mentions.filter(h=>!known.has(h)).forEach(h=>{(mentions[h]=mentions[h]||new Set()).add(sd.username)});
+    }
+    const cands=stopped?[]:Object.entries(mentions).sort((a,b)=>b[1].size-a[1].size).slice(0,maxCand);
+    const total=Object.keys(mentions).length;
+    if(stopped){igLast={fn:igSnowball};igFinish([],'snow',`讀完 ${seedsOk} 個種子，還有 ${stopped} 個種子沒讀：${igRateMsg()}恢復後這個頁面開著會自動接著跑。`);return}
+    if(!cands.length){igFinish([],'snow',seedsOk?`讀了 ${seedsOk} 個種子共 ${postsRead} 篇貼文（${textPosts} 篇有文字），內文裡沒有 @ 標註其他帳號。很多創作者是用「照片標註」或「共同創作」功能標人，這兩種 Instagram API 讀不到，所以要換幾個習慣在內文 @ 別人的種子（例如常發合作、團購、出遊合照的人），或改從 YouTube 影片說明裡的來賓帳號開始。`:'種子帳號都查不到。');return}
+    const found=[];
+    for(let i=0;i<cands.length;i++){
+      const [h,by]=cands[i];igProg(`檢查被標註的 @${h}（${i+1}/${cands.length}）`,.3+.7*i/cands.length);
+      const alias0=looksLikeAlias(h,'',seeds,{});
+      if(alias0){igExcluded.push([h,`疑似種子本人的其他帳號（@${alias0}）`]);continue}
+      let bd;
+      try{bd=await igRaw(h,12)}catch(e){if(!e.rate)throw e;stopped=cands.length-i;break}
+      if(!bd){igExcluded.push([h,'個人帳號或查不到（只能查商業／創作者帳號）']);continue}
+      const alias=looksLikeAlias(bd.username,bd.name,seeds,seedNames);
+      if(alias){igExcluded.push([bd.name||h,`疑似種子本人的其他帳號（@${alias}）`]);continue}
+      const brand=looksLikeBrand(bd);
+      if(brand){igExcluded.push([bd.name||h,brand]);continue}
+      const r=igEvaluate(bd,ctx);
+      if(r.ex){igExcluded.push(r.ex);continue}
+      r.ok.by=[...by];found.push(r.ok);
+    }
+    await gmEnrich(found,document.getElementById('gm-need').value.trim()||ctx.words.join('、'));
+    igApplyAiRegion(found,ctx);
+    const catN={};found.forEach(r=>catN[r.k.category]=(catN[r.k.category]||0)+1);
+    found.sort((a,b)=>((a.k.category==='其他／未分類')-(b.k.category==='其他／未分類'))||(catN[b.k.category]-catN[a.k.category])||a.k.category.localeCompare(b.k.category)||(a.low-b.low)||(b.by.length-a.by.length)||(b.k.followers-a.k.followers));
+    const hitTxt=igRaw.hits?`（${igRaw.hits} 次用快取，沒花額度）`:'';
+    if(stopped){igLast={fn:igSnowball};igFinish(found,'snow',`先顯示已檢查的結果：${found.length} 位是創作者${hitTxt}。還有 ${stopped} 個被標註的帳號沒檢查：${igRateMsg()}恢復後這個頁面開著會自動接著跑。`);return}
+    igFinish(found,'snow',`完成：讀了 ${seedsOk} 個種子共 ${postsRead} 篇貼文，找到 ${total} 個被標註的帳號，檢查了 ${cands.length} 個，${found.length} 位是創作者${total>cands.length?`（還有 ${total-cands.length} 個沒檢查，可以調高上限再跑一次）`:''}${hitTxt}。`);
+  }catch(e){igFail(e)}finally{igBusy(false);igQuotaRender()}
+}
+function renderIgResults(){
+  const out=document.getElementById('ig-out');
+  const groups={};igExcluded.forEach(([t,w])=>(groups[w]=groups[w]||[]).push(t));
+  const exHtml=igExcluded.length?`<details style="margin-top:16px"><summary class="hint" style="cursor:pointer">已排除 ${igExcluded.length} 個帳號（點開看原因）</summary><ul class="ex">${Object.entries(groups).sort((a,b)=>b[1].length-a[1].length).map(([w,n])=>`<li>${esc(w)}：${n.slice(0,6).map(x=>esc(x)).join('、')}${n.length>6?` 等 ${n.length} 個`:''}</li>`).join('')}</ul></details>`:'';
+  if(!igResults.length){out.innerHTML=`<div class="empty"><p>沒有可加入的帳號。</p></div>${exHtml}`;return}
+  out.innerHTML=`<div class="panel"><div class="inline" style="justify-content:space-between"><h3 style="margin:0">抓取結果</h3>
+    <div class="inline"><button class="btn small" id="ig-all">全選</button><button class="btn primary" id="ig-add">加入勾選的 KOL</button></div></div>
+    <div class="scroll" style="margin-top:12px"><table class="t"><tr><th class="ck"></th><th>帳號</th><th class="n">粉絲</th><th class="n">平均觀看</th><th class="n">平均按讚</th><th class="n">內容相關</th><th class="n">估計報價</th><th>分類</th><th>標籤</th>${igMode==='snow'?'<th>被誰標註</th>':''}</tr>
+    ${igResults.map((r,i)=>`<tr><td class="ck"><input type="checkbox" data-gi="${i}" ${r.removed||r.low||r.brand||(r.flags&&r.flags.length)?'':'checked'} aria-label="選取 ${esc(r.k.name)}"></td>
+      <td><strong>${esc(r.k.name)}</strong>${r.src?` <span class="${r.src==='AI 推測'?'risk mid':'tag hit'}">${esc(r.src)}</span>`:''}${r.exists?' <span class="tag">已在資料中，會更新</span>':''}${r.removed?' <span class="risk mid">曾被刪除</span>':''}<br><a class="hint" href="https://www.instagram.com/${encodeURIComponent(r.k.handle)}/" target="_blank" rel="noopener">@${esc(r.k.handle)}</a>${r.aiNote||r.aiReason?`<br><span class="hint" style="white-space:normal;display:inline-block;max-width:260px">${esc(r.aiNote||r.aiReason)}</span>`:''}</td>
+      <td class="n">${fmtW(r.k.followers)}</td><td class="n">${fmtW(r.k.avg_views)}${r.estViews?'<span class="hint">*</span>':''}</td><td class="n">${fmtW(r.k.avg_likes)}</td>
+      <td class="n">${r.aiRel!=null?`AI ${r.aiRel}`:r.share==null?'—':pct(r.share,0)}${r.low?'<br><span class="risk mid">相關度低</span>':''}</td><td class="n">NT$${fmt(r.k.price)}</td><td><span class="tag hit">${esc(r.k.category)}</span>${r.brand?'<br><span class="risk mid">疑似品牌／店家</span>':''}${(r.flags||[]).map(f=>`<br><span class="risk mid">${esc(f)}</span>`).join('')}</td>
+      <td><span class="tags">${r.k.tags.slice(0,4).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</span></td>${igMode==='snow'?`<td class="hint">${(r.by||[]).length} 位：${(r.by||[]).slice(0,3).map(x=>'@'+esc(x)).join('、')}${(r.by||[]).length>3?' 等':''}</td>`:''}</tr>`).join('')}
+    </table></div>${igMode==='snow'?'<div class="inline" style="margin-top:12px"><button class="btn" id="ig-seed">把勾選的帳號加進清單，當下一輪種子</button></div>':''}${igResults.some(r=>r.low)?'<p class="note">標「相關度低」的帳號，近期貼文很少直接寫到你的相關詞，所以預設不勾選。如果你確定要找他，自己勾起來就好；也可以換更具體的相關詞，例如把「生活」改成「日常、vlog、家庭、穿搭」。</p>':''}${igResults.some(r=>r.estViews)?'<p class="note">* 近期貼文都是圖片、沒有觀看數，以平均按讚 × 10 估計。</p>':''}${exHtml}</div>`;
+  document.getElementById('ig-all').onclick=()=>out.querySelectorAll('[data-gi]').forEach(c=>c.checked=true);
+  const seedBtn=document.getElementById('ig-seed');
+  if(seedBtn)seedBtn.onclick=()=>{const pick=[...out.querySelectorAll('[data-gi]:checked')].map(c=>igResults[+c.dataset.gi].k.handle.toLowerCase());if(!pick.length){toast('沒有勾選任何帳號');return}const ta=document.getElementById('ig-list');const cur=parseIgHandles(ta.value);pick.forEach(h=>{if(!cur.includes(h))cur.push(h)});ta.value=cur.join('\n');if(ta.scrollIntoView)ta.scrollIntoView({block:'center'});toast(`已加入 ${pick.length} 個種子，再按一次「開始擴散」就會往外找`)};
+  document.getElementById('ig-add').onclick=()=>{
+    const pick=[...out.querySelectorAll('[data-gi]:checked')].map(c=>igResults[+c.dataset.gi]);
+    if(!pick.length){toast('沒有勾選任何帳號');return}
+    let added=0,updated=0;
+    pick.forEach(r=>{
+      const key=kolKey(r.k);state.removed=state.removed.filter(x=>x.key!==key);
+      const i=state.kols.findIndex(x=>kolKey(x)===key);
+      if(i>=0){r.k.id=state.kols[i].id;state.kols[i]=r.k;updated++}else{state.kols.push(r.k);added++}
+      r.exists=true;r.removed=false;
+    });
+    const learned=poolLearn(pick.filter(r=>!r.brand).map(r=>({cat:r.k.category&&r.k.category!=='其他／未分類'?r.k.category:'',h:r.k.handle})));
+    persist();renderAll();renderIgResults();
+    toast(`已加入 ${added} 位、更新 ${updated} 位${learned?`，並把 ${learned} 個新帳號存進候選人資料庫`:''}`);
+  };
+}
+function sendHandlesToIg(handles,label,words,negs){
+  const ta=document.getElementById('ig-list');
+  const cur=parseIgHandles(ta.value);handles.forEach(h=>{if(!cur.includes(h))cur.push(h)});
+  ta.value=cur.join('\n');
+  if(label&&!document.getElementById('ig-label').value)document.getElementById('ig-label').value=label;
+  if(words&&!document.getElementById('ig-words').value)document.getElementById('ig-words').value=words;
+  if(negs&&!document.getElementById('ig-negs').value)document.getElementById('ig-negs').value=negs;
+  location.hash='#instagram';
+  toast(`已帶入 ${handles.length} 個 IG 帳號，按「連線」後再按「抓取」`);
+}
+document.getElementById('ig-connect').onclick=igConnect;
+igPoolInit();
+document.getElementById('ig-go').onclick=igFetch;
+document.getElementById('ig-snow').onclick=igSnowball;
+igQuotaRender();
+bindRemember('yt','yt-key','yt-remember');
+bindRemember('ig','ig-token','ig-remember');
+
+
+/* ---------- Gemini（免費 AI）：推薦候選人、分類、判斷品牌與相關度 ---------- */
+const GM_BASE='https://generativelanguage.googleapis.com/v1beta/';
+let GM_KEY='',GM_MODEL='',gmSuggest=[];
+function gmMsg(html,cls){const m=document.getElementById('gm-msg');m.className='msg'+(cls?' '+cls:'');m.innerHTML=html}
+function gmVersion(name){const m=name.match(/(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0}
+async function gmFetch(path,opts){
+  let r;
+  try{r=await fetch(GM_BASE+path+(path.includes('?')?'&':'?')+'key='+encodeURIComponent(GM_KEY),opts)}
+  catch(e){const err=new Error('無法連到 Gemini，請確認網路，或改用 GitHub Pages 上的網址開啟這個系統。');err.network=true;throw err}
+  const d=await r.json().catch(()=>({}));
+  if(d.error){
+    const st=d.error.status||'',code=d.error.code;
+    let msg=d.error.message||'Gemini API 錯誤';
+    if(code===429||st==='RESOURCE_EXHAUSTED')msg='今天（或這一分鐘）的免費額度用完了，等一下再試，或在上面換一個模型。';
+    else if(code===400&&/API key/i.test(msg)||st==='PERMISSION_DENIED'||code===403)msg='Gemini API key 不正確，或這把 key 沒有開啟 Gemini API。';
+    const err=new Error(msg);err.code=code;throw err;
+  }
+  return d;
+}
+async function gmConnect(){
+  GM_KEY=document.getElementById('gm-key').value.trim();GM_MODEL='';
+  const sel=document.getElementById('gm-model');
+  if(!GM_KEY){gmMsg('請先貼上 Gemini API key。','bad');return}
+  gmMsg('連線中…');
+  try{
+    let all=[],tok='';
+    for(let i=0;i<5;i++){const d=await gmFetch('models?pageSize=200'+(tok?'&pageToken='+tok:''));all=all.concat(d.models||[]);tok=d.nextPageToken;if(!tok)break}
+    const ok=all.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,''))
+      .filter(n=>/gemini|gemma/i.test(n)&&!/embed|image|tts|audio|live|vision|veo|imagen|lyria|robotics|computer|native|exp/i.test(n));
+    if(!ok.length){gmMsg('key 可以用，但找不到可用的文字模型。','bad');return}
+    const rank=n=>(/flash-lite/i.test(n)?0:/flash/i.test(n)?1:/gemma/i.test(n)?2:3)*100-gmVersion(n)+(/preview/i.test(n)?0.5:0);
+    ok.sort((a,b)=>rank(a)-rank(b));
+    sel.innerHTML=ok.map(n=>`<option>${esc(n)}</option>`).join('');
+    sel.parentElement.hidden=false;GM_MODEL=ok[0];
+    sel.onchange=()=>{GM_MODEL=sel.value};
+    gmMsg(`連線成功，使用 <code>${esc(GM_MODEL)}</code>。「flash-lite」免費額度最多，建議用它；分類不準可以換成 flash，但每天次數比較少。`,'ok');
+    document.getElementById('gm-go').disabled=false;
+  }catch(e){gmMsg(esc(e.message),'bad')}
+}
+function gmParseJSON(text){
+  let t=String(text||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');
+  try{return JSON.parse(t)}catch(e){}
+  const a=t.indexOf('['),b=t.lastIndexOf(']');
+  if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
+  return null;
+}
+async function gmAsk(prompt){
+  const body={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:.3}};
+  if(/gemini/i.test(GM_MODEL))body.generationConfig.responseMimeType='application/json';
+  const d=await gmFetch(`models/${encodeURIComponent(GM_MODEL)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const text=((((d.candidates||[])[0]||{}).content||{}).parts||[]).map(p=>p.text||'').join('');
+  const j=gmParseJSON(text);
+  if(!Array.isArray(j))throw new Error('AI 回傳的格式看不懂，再試一次，或換一個模型。');
+  return j;
+}
+/* 1. AI 推薦候選人，接著用 IG API 驗證 */
+async function gmRecommend(){
+  if(!GM_MODEL){toast('請先連線 Gemini');return}
+  if(!IG_ME){toast('請先在上面連線 Instagram，AI 推薦的帳號要靠它驗證');return}
+  const need=document.getElementById('gm-need').value.trim();
+  if(!need){toast('請描述想找什麼樣的創作者');return}
+  const n=Math.max(5,Math.min(50,parseInt(document.getElementById('gm-n').value)||30));
+  const have=state.kols.filter(k=>k.platform==='IG').map(k=>k.handle).slice(0,150);
+  const btn=document.getElementById('gm-go');btn.disabled=true;
+  gmMsg('AI 正在想名單…');
+  try{
+    const prompt=`你是台灣網紅行銷的研究助理。請依照需求，列出 ${n} 個符合的 Instagram 創作者帳號。
+需求：${need}
+${(()=>{const c=igCtx();return [c.twOnly?'- 必須是台灣的創作者（以台灣觀眾為主、用繁體中文發文），不要香港、中國、日本、韓國或其他國家的帳號。':'',c.minF?`- 粉絲數大約 ${c.minF.toLocaleString()} 以上${c.maxF?`、${c.maxF.toLocaleString()} 以下`:''}。不要粉絲很少的個人帳號。`:'']})().filter(Boolean).join('\n')}
+規則：
+- 只列「個人創作者／網紅／KOL」，不要品牌、店家、公司、媒體、政府或官方帳號。
+- 從最知名、粉絲最多的人開始列（例如有藍勾勾認證、上過媒體、常接品牌合作的網紅），由知名度高到低排序；不要列一般素人或小帳號。
+- 優先列你很確定帳號名稱的人；只列你有把握 Instagram 帳號名稱正確、而且近年仍在經營的人；不確定帳號名稱就不要列，寧可少列。
+- 不要重複列出這些已經有的帳號：${have.join(', ')||'（無）'}
+- 下面是已經查證過的真實帳號資料庫，請「優先」從中挑出符合需求的人；資料庫裡不夠，才補充你非常確定的其他帳號：${JSON.stringify(IG_POOL)}
+- name 欄位一定要填這個人的真實姓名或常用藝名（系統會用它去維基資料庫查證帳號，並核對帳號是否正確）。
+- username 不確定就留空字串，不要用猜的；系統會自己查。
+只輸出 JSON 陣列，不要其他文字，格式：[{"username":"IG 帳號名稱（不含 @），不確定就填空字串","name":"真實姓名或藝名","reason":"一句話說明為什麼符合需求"}]`;
+    const list=await gmAsk(prompt);
+    let raw=list.map(x=>({h:String(x.username||'').replace(/^@/,'').trim().toLowerCase(),name:String(x.name||'').trim(),reason:x.reason||''}))
+      .filter(x=>x.name||/^[a-z0-9._]{1,30}$/.test(x.h));
+    if(!raw.length){gmMsg('AI 沒有給出可用的人選，換個說法再試一次。','bad');return}
+    gmMsg(`AI 提名了 ${raw.length} 位，正在用候選人資料庫和 Wikidata 查證帳號…`);
+    const wd=await wikidataIG(raw.filter(x=>!(x.h&&poolHas(x.h))).map(x=>x.name));
+    gmSuggest=[];const seen=new Set();let noHandle=[];
+    raw.forEach(x=>{
+      let h='',src='';
+      if(x.h&&poolHas(x.h)){h=x.h;src='資料庫'}
+      else if(wd[x.name]&&wd[x.name].length){h=(x.h&&wd[x.name].includes(x.h))?x.h:wd[x.name][0];src='Wikidata'}
+      else if(/^[a-z0-9._]{1,30}$/.test(x.h)){h=x.h;src='AI 推測'}
+      if(!h){noHandle.push(x.name);return}
+      if(seen.has(h))return;seen.add(h);
+      gmSuggest.push({...x,h,src});
+    });
+    if(!gmSuggest.length){gmMsg(`AI 提名的人都查不到 IG 帳號${noHandle.length?`（${noHandle.slice(0,5).map(esc).join('、')}…）`:''}，換個說法再試一次。`,'bad');return}
+    const cnt=k=>gmSuggest.filter(x=>x.src===k).length;
+    gmMsg(`AI 提名 ${raw.length} 位：資料庫 ${cnt('資料庫')}、Wikidata ${cnt('Wikidata')}、AI 推測 ${cnt('AI 推測')}${noHandle.length?`、查不到帳號 ${noHandle.length}`:''}。接著用 Instagram 驗證…`,'ok');
+    document.getElementById('ig-list').value=gmSuggest.map(x=>x.h).join('\n');
+    if(!document.getElementById('ig-label').value.trim()&&!document.getElementById('ig-words').value.trim())document.getElementById('ig-words').value='';
+    const fr=await igFetch({aiNeed:need,aiReasons:Object.fromEntries(gmSuggest.map(x=>[x.h,x.reason])),aiNames:Object.fromEntries(gmSuggest.filter(x=>x.src==='AI 推測').map(x=>[x.h,x.name])),aiSrc:Object.fromEntries(gmSuggest.map(x=>[x.h,x.src]))});
+    const okN=igResults.filter(r=>!r.brand).length,brandN=igResults.length-okN;
+    if(fr&&fr.stopped){gmMsg(`AI 提名 ${raw.length} 位、查到 ${gmSuggest.length} 個帳號，已驗證 ${okN} 位；還有 ${fr.stopped} 個帳號因為 Instagram 限制還沒驗證，恢復後這個頁面開著會自動接著驗證。`,'bad');return}
+    gmMsg(`AI 提名 ${raw.length} 位、查到 ${gmSuggest.length} 個帳號，驗證後 ${okN} 位是真實存在的創作者${brandN?`，另有 ${brandN} 個判斷為品牌或店家（預設不勾選）`:''}；查不到的帳號（記錯、改名或個人帳號）列在結果下方的排除清單。`,okN?'ok':'bad');
+  }catch(e){gmMsg(esc(e.message),'bad')}finally{btn.disabled=!GM_MODEL}
+}
+/* 2. AI 分類、判斷品牌與相關度（抓取和擴散後自動執行） */
+const GM_CATS=AUTO_CATS.map(c=>c[0]).concat(['生活風格','知識教育','其他']);
+async function gmEnrich(found,need){
+  if(!GM_MODEL||!document.getElementById('gm-auto').checked||!found.length)return 0;
+  let done=0;
+  for(let i=0;i<found.length;i+=8){
+    const batch=found.slice(i,i+8);
+    igProg(`AI 分類中（${Math.min(i+8,found.length)}/${found.length}）`,i/found.length);
+    const items=batch.map(r=>({username:r.k.handle,name:r.k.name,bio:(r.raw&&r.raw.bio||'').slice(0,200),posts:(r.raw&&r.raw.caps||[]).slice(0,6).map(c=>c.replace(/\s+/g,' ').slice(0,140))}));
+    const prompt=`你是台灣網紅行銷分析師。以下是幾個 Instagram 帳號的名稱、簡介和最近幾篇貼文。請逐一判斷：
+1. category：最符合的一個主要類別，只能從這些選：${GM_CATS.join('、')}
+2. tags：3 到 5 個描述內容的繁體中文短標籤
+3. is_brand：是否為公司、品牌、店家、媒體或機構帳號（true/false）；個人創作者即使常接業配也算 false
+4. relevance：${need?`跟這個需求的相關程度 0 到 100：「${need}」`:'固定填 null'}
+5. is_taiwan：是否為台灣創作者（看語言、地名、內容判斷；繁體中文但明顯是香港、或是中國、日本、韓國等地的帳號填 false），無法判斷填 null
+6. note：一句話描述這位創作者
+只輸出 JSON 陣列，不要其他文字：[{"username":"","category":"","tags":[],"is_brand":false,"relevance":null,"is_taiwan":null,"note":""}]
+帳號資料：${JSON.stringify(items)}`;
+    try{
+      const res=await gmAsk(prompt);
+      res.forEach(x=>{
+        const r=batch.find(b=>b.k.handle.toLowerCase()===String(x.username||'').toLowerCase().replace(/^@/,''));if(!r)return;
+        if(GM_CATS.includes(x.category))r.k.category=x.category==='其他'?'其他／未分類':x.category;
+        if(Array.isArray(x.tags)&&x.tags.length)r.k.tags=[...new Set(x.tags.map(String).filter(t=>t&&t.length<=12).concat(r.k.tags))].slice(0,8);
+        r.brand=x.is_brand===true?'AI 判斷為品牌／店家':(r.brand&&x.is_brand===false?null:r.brand);
+        if(need&&typeof x.relevance==='number'){r.aiRel=x.relevance;r.low=x.relevance<40}
+        if(x.note)r.aiNote=String(x.note).slice(0,60);
+        if(x.is_taiwan===false)r.notTW=true;
+        r.ai=true;done++;
+      });
+    }catch(e){igProg(`AI 分類中斷：${e.message}（已完成的部分會保留）`);break}
+  }
+  return done;
+}
+document.getElementById('gm-connect').onclick=gmConnect;
+document.getElementById('gm-go').onclick=gmRecommend;
+bindRemember('gm','gm-key','gm-remember');
+
+const VIEWS=['recommend','ranking','review','youtube','instagram','data','analysis','ml','api'];
+function route(){
+  const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'recommend';
+  VIEWS.forEach(x=>{document.getElementById('view-'+x).hidden=x!==v});
+  document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.view===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+}
+function renderAll(){fillForm();renderRecommend();renderRanking();renderReview();renderData()}
+window.addEventListener('hashchange',route);
+
+/* ---------- 雲端同步（GitHub 私人 Gist）：多台裝置自動同步 ---------- */
+const GH_API='https://api.github.com/';
+const GH_DESC='kol-decision-sync（KOL 合作決策輔助系統的同步資料，請勿刪除）';
+const GH_FILE='kol-data.json';
+var GH_TOKEN='',GH_GIST=null,ghTimer=null,ghSaving=false,ghPending=false,ghApplying=false;
+function ghMeta(){try{return JSON.parse(localStorage.getItem('kol-gh-meta')||'{}')}catch(e){return {}}}
+function ghSetMeta(m){try{localStorage.setItem('kol-gh-meta',JSON.stringify({...ghMeta(),...m}))}catch(e){}}
+function ghMsg(t,cls){const m=document.getElementById('gh-msg');if(m){m.className='msg'+(cls?' '+cls:'');m.textContent=t}}
+function ghStamp(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+async function ghFetch(path,opts={}){
+  let r;
+  try{r=await fetch(GH_API+path,{...opts,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+GH_TOKEN,...(opts.body?{'Content-Type':'application/json'}:{})}})}
+  catch(e){const err=new Error('連不到 GitHub，請確認網路。');err.network=true;throw err}
+  if(r.status===401)throw new Error('GitHub 權杖不正確或已過期，請重新產生。');
+  if(r.status===403||r.status===404&&path.startsWith('gists')&&opts.method)throw new Error('這把權杖沒有 Gist 權限，產生時要勾選「gist」。');
+  if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error('GitHub 錯誤：'+(d.message||r.status))}
+  return r.json();
+}
+async function ghReadGist(g){
+  const f=g.files&&g.files[GH_FILE];if(!f)return null;
+  let txt=f.content;
+  if(f.truncated||txt==null){const r=await fetch(f.raw_url);txt=await r.text()}
+  try{return JSON.parse(txt)}catch(e){return null}
+}
+function ghApply(pack,label){
+  if(!pack||!pack.state||!Array.isArray(pack.state.kols))return false;
+  ghApplying=true;
+  const st=pack.state;st.poolExtra=st.poolExtra||{};st.removed=st.removed||[];st.campaigns=st.campaigns||[];
+  applyState(st);state._ts=pack.ts||Date.now();
+  try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}
+  renderAll();try{igPoolRender()}catch(e){}
+  ghApplying=false;
+  ghSetMeta({synced:pack.ts});
+  if(label)toast(label);
+  return true;
+}
+async function ghPull(silent){
+  if(!GH_TOKEN||!GH_GIST)return;
+  try{
+    const g=await ghFetch('gists/'+GH_GIST);const pack=await ghReadGist(g);
+    const local=state._ts||0,synced=ghMeta().synced||0;
+    if(pack&&pack.ts>synced&&pack.ts>local){
+      if(local>synced&&!confirm('雲端有另一台裝置更新的資料，這台裝置也有還沒同步的修改。\n\n按「確定」改用雲端的資料（這台的修改會被取代）；按「取消」保留這台的資料並上傳到雲端。')){ghSave();return}
+      ghApply(pack,silent?'':'已載入雲端最新資料（'+(pack.device||'另一台裝置')+'）');
+    }else if(local>synced){ghSave()}
+    ghMsg('已同步，'+ghStamp(),'ok');setSync('已同步到 GitHub（'+ghStamp()+'）');
+  }catch(e){ghMsg(e.message,'bad')}
+}
+async function ghSave(){
+  if(!GH_TOKEN||!GH_GIST)return;
+  if(ghSaving){ghPending=true;return}
+  ghSaving=true;
+  const ts=state._ts||Date.now();
+  const pack={app:'kol-decision',version:1,ts,device:ghDevice(),state};
+  try{
+    await ghFetch('gists/'+GH_GIST,{method:'PATCH',body:JSON.stringify({files:{[GH_FILE]:{content:JSON.stringify(pack)}}})});
+    ghSetMeta({synced:ts});ghMsg('已同步，'+ghStamp(),'ok');setSync('已同步到 GitHub（'+ghStamp()+'）');
+  }catch(e){ghMsg('同步失敗：'+e.message+'（資料先存在這台裝置）','bad');setSync('同步失敗，資料先存在這台裝置')}
+  ghSaving=false;
+  if(ghPending){ghPending=false;ghSave()}
+}
+function ghDevice(){const u=navigator.userAgent;return /iPad|Macintosh.*Mobile|Macintosh.*Safari.*Version.*Mobile/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows':'電腦'}
+function ghSchedule(){if(!GH_TOKEN||!GH_GIST||ghApplying)return;clearTimeout(ghTimer);ghTimer=setTimeout(ghSave,2500)}
+async function ghConnect(auto){
+  GH_TOKEN=document.getElementById('gh-token').value.trim();GH_GIST=null;
+  if(!GH_TOKEN){if(!auto)ghMsg('請先貼上 GitHub 權杖。','bad');return}
+  ghMsg('連線中…');
+  try{
+    let found=null;const saved=ghMeta().gist;
+    if(saved){try{const g=await ghFetch('gists/'+saved);if(g.files&&g.files[GH_FILE])found=g}catch(e){if(/權杖/.test(e.message))throw e}}
+    for(let page=1;!found&&page<=5;page++){
+      const list=await ghFetch('gists?per_page=100&page='+page);
+      const hit=list.find(g=>g.description===GH_DESC&&g.files&&g.files[GH_FILE]);
+      if(hit)found=await ghFetch('gists/'+hit.id);
+      if(list.length<100)break;
+    }
+    if(found){
+      GH_GIST=found.id;ghSetMeta({gist:found.id});
+      const pack=await ghReadGist(found);
+      const local=state._ts||0,synced=ghMeta().synced||0;
+      if(pack&&pack.ts>local&&(local<=synced||!auto)){
+        const when=new Date(pack.ts).toLocaleString('zh-TW');
+        if(auto||local<=synced||confirm(`雲端有 ${when}（${pack.device||'另一台裝置'}）的資料：KOL ${pack.state.kols.length} 位、結案紀錄 ${(pack.state.campaigns||[]).length} 筆。\n\n要改用雲端的資料嗎？按「取消」會用這台裝置的資料覆蓋雲端。`))ghApply(pack,'已載入雲端資料');
+        else{state._ts=Date.now();await ghSave()}
+      }else if(local>(pack&&pack.ts||0)){await ghSave()}
+      else ghSetMeta({synced:pack&&pack.ts||0});
+      ghMsg(`已連線，資料存在你 GitHub 的私人 Gist。之後每次修改都會自動同步（${ghStamp()}）`,'ok');
+    }else{
+      state._ts=state._ts||Date.now();
+      const pack={app:'kol-decision',version:1,ts:state._ts,device:ghDevice(),state};
+      const g=await ghFetch('gists',{method:'POST',body:JSON.stringify({description:GH_DESC,public:false,files:{[GH_FILE]:{content:JSON.stringify(pack)}}})});
+      GH_GIST=g.id;ghSetMeta({gist:g.id,synced:state._ts});
+      ghMsg('已建立雲端同步空間，目前這台裝置的資料已上傳。到其他裝置貼上同一把權杖就會自動載入。','ok');
+    }
+    setSync('已同步到 GitHub（'+ghStamp()+'）');
+    document.getElementById('gh-off').hidden=false;
+  }catch(e){GH_GIST=null;ghMsg(e.message,'bad')}
+}
+document.getElementById('gh-connect').onclick=()=>ghConnect(false);
+document.getElementById('gh-off').onclick=()=>{GH_TOKEN='';GH_GIST=null;saveSecret('gh','',false);document.getElementById('gh-token').value='';document.getElementById('gh-remember').checked=false;document.getElementById('gh-off').hidden=true;ghMsg('已停止同步。雲端的資料還在，之後貼上權杖就能接回來。');setSync('資料存在這台裝置')};
+bindRemember('gh','gh-token','gh-remember');
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')ghPull(true)});
+if(document.getElementById('gh-token').value)ghConnect(true);
+
+/* ================= 擴充功能：資料分析、機器學習、匯出 Excel、API 設定 ================= */
+const X_PC={IG:'#C13584',YouTube:'#D92B2B',TikTok:'#0A8F95',X:'#6B7280'};
+const xEr=k=>k.followers>0?(k.avg_likes+k.avg_comments)/k.followers:0;
+const xValid=()=>state.kols.filter(k=>k.followers>0&&k.avg_views>0&&k.price>0);
+function xSeg(id,fn){const el=document.getElementById(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v)})}
+
+/* ---------- 資料分析 ---------- */
+let anBy='category',anM='cpm';
+const AN_M={cpm:{l:'平均 CPM',f:k=>k.price/k.avg_views*1000,s:v=>'NT$'+fmt(v),asc:true},er:{l:'平均互動率',f:xEr,s:v=>pct(v,1)},reach:{l:'平均觀看÷粉絲',f:k=>k.avg_views/k.followers,s:v=>pct(v,0)},n:{l:'人數',f:()=>1,s:v=>v+' 位',sum:true}};
+function renderAnalysis(){
+  const ks=xValid(),m=AN_M[anM],g={},lab=x=>anBy==='platform'?PLAT_LABEL[x]:x;
+  ks.forEach(k=>(g[k[anBy]]??=[]).push(m.f(k)));
+  const rows=Object.entries(g).map(([key,a])=>({key,n:a.length,v:m.sum?a.length:a.reduce((x,y)=>x+y,0)/a.length})).sort((a,b)=>m.asc?a.v-b.v:b.v-a.v);
+  const bars=document.getElementById('an-bars');
+  if(!rows.length){bars.innerHTML='<p class="hint">名單是空的。</p>';return}
+  const mx=Math.max(...rows.map(r=>r.v));
+  bars.innerHTML=rows.map(r=>`<div class="x-bar"><span>${esc(lab(r.key))}</span><i style="width:${Math.max(2,r.v/mx*100)}%${anBy==='platform'?';background:'+X_PC[r.key]:''}"></i><em>${m.s(r.v)}</em></div>`).join('');
+  const best=rows[0];
+  document.getElementById('an-title').textContent=anM==='n'?`名單裡「${lab(best.key)}」最多，共 ${best.n} 位`:`${m.l}${m.asc?'最低':'最高'}的是「${lab(best.key)}」：${m.s(best.v)}`;
+  document.getElementById('an-hint').textContent=`${anBy==='category'?'各分類':'各平台'}的${m.l}，${m.asc?'由低到高':'由高到低'}排列（共 ${ks.length} 位 KOL）。`;
+  // 分類 × 平台 熱力表
+  const cats=[...new Set(ks.map(k=>k.category))],cell={};
+  ks.forEach(k=>{const key=k.category+'|'+k.platform;(cell[key]??=[]).push(k.price/k.avg_views*1000)});
+  const avg=a=>a.reduce((x,y)=>x+y,0)/a.length,vals=Object.values(cell).map(avg),lo=Math.min(...vals),hi=Math.max(...vals);
+  cats.sort((a,b)=>a.localeCompare(b,'zh-Hant'));
+  document.getElementById('an-heat').innerHTML='<tr><th>分類</th>'+PLATFORMS.map(p=>`<th>${PLAT_LABEL[p]}</th>`).join('')+'</tr>'+cats.map(c=>'<tr><td>'+esc(c)+'</td>'+PLATFORMS.map(p=>{const a=cell[c+'|'+p];if(!a)return '<td></td>';const v=avg(a),t=hi>lo?(v-lo)/(hi-lo):0;return `<td style="background:color-mix(in srgb,var(--accent) ${Math.round(8+t*62)}%,transparent);${t>.55?'color:#fff':''}">${fmt(v)}</td>`}).join('')+'</tr>').join('');
+}
+xSeg('an-by',v=>{anBy=v;renderAnalysis()});xSeg('an-m',v=>{anM=v;renderAnalysis()});
+
+/* ---------- 機器學習：最小平方法線性迴歸（Python 版用 scikit-learn 的 LinearRegression，算法相同） ---------- */
+function xOls(X,y){const n=X[0].length,A=Array.from({length:n},()=>Array(n+1).fill(0));
+  X.forEach((r,i)=>{for(let a=0;a<n;a++){for(let b=0;b<n;b++)A[a][b]+=r[a]*r[b];A[a][n]+=r[a]*y[i]}});
+  for(let a=0;a<n;a++)A[a][a]+=1e-9;
+  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];
+    for(let r=0;r<n;r++)if(r!==c){const f=A[r][c]/A[c][c];for(let k=c;k<=n;k++)A[r][k]-=f*A[c][k]}}
+  return A.map((r,i)=>r[n]/r[i])}
+const xDot=(b,x)=>b.reduce((s,v,i)=>s+v*x[i],0);
+function xR2(y,yh){const m=y.reduce((a,b)=>a+b,0)/y.length;let ss=0,st=0;y.forEach((v,i)=>{ss+=(v-yh[i])**2;st+=(v-m)**2});return st?1-ss/st:0}
+const xDum=p=>[p==='YouTube'?1:0,p==='TikTok'?1:0,p==='X'?1:0];
+const ML_FV=k=>[1,Math.log10(k.followers),xEr(k)*100,...xDum(k.platform)];
+const ML_FP=(k,v)=>[1,Math.log10(k.followers),Math.log10(v??k.avg_views),...xDum(k.platform)];
+const ML_NAMES={views:['截距','log(粉絲數)','互動率(%)','是 YouTube','是 TikTok','是 X'],price:['截距','log(粉絲數)','log(平均觀看)','是 YouTube','是 TikTok','是 X']};
+let ML={},mlCur='views';
+function mlTrain(){
+  const ks=xValid();ML={n:ks.length};if(ks.length<12)return false;
+  const isTest=i=>i%5===2;
+  const fit=(feat,target)=>{const tr=ks.filter((k,i)=>!isTest(i)),te=ks.filter((k,i)=>isTest(i));
+    const b=xOls(tr.map(feat),tr.map(target)),pr=k=>xDot(b,feat(k));
+    const err=te.reduce((s,k)=>s+Math.abs(10**pr(k)-10**target(k))/10**target(k),0)/te.length;
+    return {b,r2:xR2(te.map(target),te.map(pr)),err,ntr:tr.length,nte:te.length,pts:ks.map((k,i)=>({k,y:target(k),yh:pr(k),test:isTest(i)}))}};
+  ML.views=fit(ML_FV,k=>Math.log10(k.avg_views));ML.price=fit(k=>ML_FP(k),k=>Math.log10(k.price));
+  return true;
+}
+function renderML(){
+  const ok=mlTrain();
+  if(!ok){document.getElementById('ml-title').textContent='機器學習預測';document.getElementById('ml-kpis').innerHTML=`<div><span>資料不足</span><b>${ML.n} 位</b></div><div><span>至少需要</span><b>12 位</b></div>`;document.getElementById('ml-scatter').innerHTML='';return}
+  document.getElementById('ml-title').textContent=`粉絲數每多 10 倍，平均觀看約變成 ${(10**ML.views.b[1]).toFixed(1)} 倍`;
+  document.getElementById('ml-kpis').innerHTML=[['觀看數模型 測試 R²',ML.views.r2.toFixed(2)],['觀看數 平均誤差',pct(ML.views.err,0)],['報價模型 測試 R²',ML.price.r2.toFixed(2)],['報價 平均誤差',pct(ML.price.err,0)],['訓練／測試筆數',`${ML.views.ntr}／${ML.views.nte}`]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+  document.getElementById('ml-legend').innerHTML=PLATFORMS.map(p=>`<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${X_PC[p]}"></span> ${PLAT_LABEL[p]}</span>`).join('')+'<span>○ 測試資料</span>';
+  document.getElementById('ml-coef').innerHTML=['views','price'].map(m=>`<p style="margin:0 0 6px"><strong>${m==='views'?'觀看數模型':'報價模型'}</strong>：`+ML[m].b.map((v,i)=>`${ML_NAMES[m][i]} ${v>=0?'+':''}${v.toFixed(2)}`).join('、')+'</p>').join('')+'<p style="margin:0">目標值都先取 log10，所以係數代表「乘幾倍」的關係。</p>';
+  mlScatter();mlPredict();
+}
+function mlScatter(){
+  const svg=document.getElementById('ml-scatter'),W=svg.clientWidth;if(!W||!ML[mlCur])return;
+  const H=340,P={l:58,r:28,t:10,b:40},pts=ML[mlCur].pts,vs=pts.flatMap(p=>[p.y,p.yh]);
+  const lo=Math.floor(Math.min(...vs)*2)/2,hi=Math.ceil(Math.max(...vs)*2)/2;
+  const X=v=>P.l+(v-lo)/(hi-lo)*(W-P.l-P.r),Y=v=>H-P.b-(v-lo)/(hi-lo)*(H-P.t-P.b);
+  let g=`<line x1="${X(lo)}" y1="${Y(lo)}" x2="${X(hi)}" y2="${Y(hi)}" stroke="var(--line)" stroke-width="2"/>`;
+  for(let t=Math.ceil(lo);t<=hi;t++){const l=fmtW(10**t);g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${P.l-6}" y="${Y(t)+4}" text-anchor="end" font-size="12" fill="var(--muted)">${l}</text><text x="${X(t)}" y="${H-P.b+18}" text-anchor="middle" font-size="12" fill="var(--muted)">${l}</text>`}
+  g+=`<text x="${(P.l+W-P.r)/2}" y="${H-4}" text-anchor="middle" font-size="12" fill="var(--muted)">實際${mlCur==='views'?'平均觀看':'報價'}</text><text x="12" y="${(H-P.b)/2}" font-size="12" fill="var(--muted)" transform="rotate(-90 12 ${(H-P.b)/2})" text-anchor="middle">模型預測</text>`;
+  pts.forEach(p=>{const c=X_PC[p.k.platform]||'#888';g+=`<circle cx="${X(p.y)}" cy="${Y(p.yh)}" r="5.5" fill="${p.test?'none':c}" stroke="${c}" stroke-width="2"><title>${esc(p.k.name)}：實際 ${fmtW(10**p.y)}，預測 ${fmtW(10**p.yh)}</title></circle>`});
+  svg.innerHTML=g;
+}
+function mlPredict(){
+  if(!ML.views)return;
+  const p=document.getElementById('ml-plat').value,f=Math.max(1000,+document.getElementById('ml-f').value||0),er=Math.max(0,+document.getElementById('ml-er').value||0)/100;
+  const k={platform:p,followers:f,avg_likes:er*f,avg_comments:0};
+  const v=10**xDot(ML.views.b,ML_FV(k)),pr=10**xDot(ML.price.b,ML_FP(k,v));
+  const formula=p==='YouTube'?estimatePrice(f):p==='IG'?estimatePriceIG(f):null;
+  document.getElementById('ml-out').innerHTML=[['預測平均觀看',fmtW(v)],['預測報價','NT$'+fmt(Math.round(pr/1000)*1000)],['原本公式估的報價',formula?'NT$'+fmt(formula):'沒有公式']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+  document.getElementById('ml-note').textContent=formula?`模型是從目前名單的 ${ML.n} 位 KOL 學出來的，會考慮平台和觀看數；原本的公式只看粉絲數。`:'TikTok 和 X 原本沒有報價公式，模型可以補上這一塊。';
+}
+const mlRO=new ResizeObserver(mlScatter);mlRO.observe(document.getElementById('ml-scatter'));
+xSeg('ml-pick',v=>{mlCur=v;mlScatter()});
+['ml-plat','ml-f','ml-er'].forEach(id=>document.getElementById(id).addEventListener('input',mlPredict));
+
+/* ---------- 匯出 Excel 提案報告 ---------- */
+async function xSaveBinary(name,blob){
+  try{const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
+    if(dl){await dl.save({filename:name,data:blob});return 'saved'}}
+  catch(e){if(e&&e.code==='declined')return 'declined'}
+  try{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);return 'saved'}catch(e){return 'failed'}
+}
+document.getElementById('x-xlsx').onclick=async()=>{
+  const msg=document.getElementById('x-xlsx-msg');msg.className='msg';
+  if(!window.XLSX){msg.className='msg bad';msg.textContent='Excel 套件還在載入，請稍候再按一次。';return}
+  const br=state.brief,r=recommend(br);
+  if(!r.picked.length){msg.className='msg bad';msg.textContent='目前沒有推薦結果，先調整合作條件。';return}
+  const t=r.picked.reduce((a,e)=>(a.cost+=e.k.price,a.imp+=e.p.imp,a.clicks+=e.p.clicks,a.conv+=e.p.conv,a.rev+=e.p.revenue,a),{cost:0,imp:0,clicks:0,conv:0,rev:0});
+  const name=document.getElementById('x-name').value.trim()||'KOL 合作提案';
+  const sum=[['KOL 合作提案報告'],[],['專案名稱',name],['產出日期',today()],['總預算',br.budget],['行銷目標',GOALS[br.goal].label],['需求關鍵字',br.keywords],['平台',br.platforms.map(p=>PLAT_LABEL[p]).join('、')],[],
+    ['推薦人數',r.picked.length],['預計花費',t.cost],['剩餘預算',r.left],['預期曝光',Math.round(t.imp)],['預期點擊',Math.round(t.clicks)],['預期轉換',Math.round(t.conv)],['預估營收',Math.round(t.rev)],['預估 ROI',t.cost?+((t.rev-t.cost)/t.cost).toFixed(3):0],[],
+    ['說明','報價與受眾為估計值；預期成效依各平台基準與歷次結案資料校正計算，實際成效依活動內容而定。']];
+  const pick=r.picked.map((e,i)=>{const w=reasons(e,br);return{'順位':i+1,'KOL':e.k.name,'帳號':'@'+e.k.handle,'平台':PLAT_LABEL[e.k.platform],'分類':e.k.category,'粉絲數':e.k.followers,'平均觀看':e.k.avg_views,'互動率':+xEr(e.k).toFixed(4),'報價':e.k.price,'綜合分':Math.round(e.total),'風險':RISK_LABEL[e.m.level],'預期曝光':Math.round(e.p.imp),'預期點擊':Math.round(e.p.clicks),'預期轉換':Math.round(e.p.conv),'預估ROI':+e.p.roi.toFixed(3),'推薦理由':w.good.join('；'),'注意事項':w.bad.join('；')}});
+  const all=r.all.slice().sort((a,b)=>b.total-a.total).map(e=>({'KOL':e.k.name,'平台':PLAT_LABEL[e.k.platform],'分類':e.k.category,'綜合分':Math.round(e.total),'契合度':Math.round(e.s.fit),'互動品質':Math.round(e.s.er),'觸及效率':Math.round(e.s.reach),'成本效益':Math.round(e.s.cost),'風險分':e.m.risk,'風險':RISK_LABEL[e.m.level],'報價':e.k.price}));
+  const wb=XLSX.utils.book_new(),s1=XLSX.utils.aoa_to_sheet(sum),s2=XLSX.utils.json_to_sheet(pick),s3=XLSX.utils.json_to_sheet(all);
+  s1['!cols']=[{wch:14},{wch:50}];s2['!cols']=[{wch:5},{wch:16},{wch:18},{wch:10},{wch:10},{wch:10},{wch:10},{wch:8},{wch:10},{wch:7},{wch:7},{wch:10},{wch:10},{wch:9},{wch:8},{wch:50},{wch:40}];s3['!cols']=[{wch:16},{wch:10},{wch:10}];
+  XLSX.utils.book_append_sheet(wb,s1,'摘要');XLSX.utils.book_append_sheet(wb,s2,'推薦名單');XLSX.utils.book_append_sheet(wb,s3,'全部 KOL 評分');
+  const blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const res=await xSaveBinary(name+'.xlsx',blob);
+  if(res==='saved'){msg.className='msg ok';msg.textContent=`已匯出「${name}.xlsx」：摘要、推薦名單、全部 KOL 評分三個工作表。`}
+  else if(res==='declined'){msg.textContent='已取消下載。'}
+  else{msg.className='msg bad';msg.textContent='這個檢視無法下載檔案，請換個瀏覽器開啟。'}
+};
+
+/* ---------- API 設定：三種金鑰集中輸入，同步到各分頁的欄位 ---------- */
+(function(){
+  const env=document.getElementById('api-env'),h=location.hostname,ok=location.protocol==='file:'||/github\.io$|localhost|127\.0\.0\.1/.test(h);env.classList.toggle('x-warn',!ok);
+  env.innerHTML=ok?'<h3>可以直接呼叫 API</h3><p class="hint">這個網址可以連到 YouTube、Instagram 和 Gemini，填好金鑰就能用。</p>'
+    :'<h3>在這裡預覽時，API 會連不上</h3><p class="hint">在 claude.ai 裡開啟時，瀏覽器的安全規則會擋住所有對外連線，所以按「測試」或「搜尋」會顯示連線失敗，這不是金鑰的問題。其他功能（推薦、排名、回填、資料分析、機器學習、匯出 Excel）都能正常使用。要真的呼叫 API，請把這個網頁放到 GitHub Pages，用 github.io 的網址開啟。</p>';
+  const map=[['api-yt','yt-key','api-yt-rem','yt-remember','api-yt-test','yt-test','api-yt-msg','yt-test-msg'],
+             ['api-ig','ig-token','api-ig-rem','ig-remember','api-ig-test','ig-connect','api-ig-msg','ig-conn-msg'],
+             ['api-gm','gm-key','api-gm-rem','gm-remember','api-gm-test','gm-connect','api-gm-msg','gm-msg']];
+  const $=id=>document.getElementById(id);
+  map.forEach(([a,o,ar,or,at,ot,am,om])=>{
+    $(a).value=$(o).value;$(ar).checked=$(or).checked;
+    const push=()=>{$(o).value=$(a).value.trim();$(o).dispatchEvent(new Event('change'))};
+    $(a).addEventListener('input',push);
+    $(o).addEventListener('input',()=>{$(a).value=$(o).value});
+    $(ar).addEventListener('change',()=>{$(or).checked=$(ar).checked;$(or).dispatchEvent(new Event('change'))});
+    $(or).addEventListener('change',()=>{$(ar).checked=$(or).checked});
+    $(at).onclick=()=>{push();$(ot).click()};
+    const copy=()=>{$(am).className=$(om).className;$(am).textContent=$(om).textContent};
+    new MutationObserver(copy).observe($(om),{childList:true,characterData:true,subtree:true,attributes:true});
+  });
+  document.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{const i=$(b.dataset.show);const show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'隱藏':'顯示'});
+})();
+
+/* 名單或條件改變時，分析與機器學習一起更新 */
+const xRenderAllBase=renderAll;
+renderAll=function(){xRenderAllBase();try{renderAnalysis();renderML()}catch(e){console.error(e)}};
+
+initForm();renderAll();route();initRemote();
+</script>
+</body>
+</html>

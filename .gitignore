@@ -1,0 +1,12 @@
+# 金鑰與權杖（不能上傳）
+config.json
+
+# 每個人自己電腦上的資料
+data/kols.csv
+data/campaigns.csv
+data/model.json
+data/ig_state.json
+
+__pycache__/
+*.pyc
+.DS_Store

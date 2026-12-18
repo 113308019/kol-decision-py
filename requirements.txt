@@ -1,0 +1,7 @@
+# 資料分析、機器學習、匯出 Excel 會用到（沒裝的話，其他分頁還是可以用）
+pandas>=2.0
+matplotlib>=3.7
+scikit-learn>=1.3
+openpyxl>=3.1
+# Mac 連 YouTube / Instagram 出現 SSL 憑證錯誤時才需要
+certifi
