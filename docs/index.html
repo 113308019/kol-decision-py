@@ -1040,12 +1040,15 @@ function fillForm2(c){
   </form>`;
 }
 function loadDemoCampaigns(){
-  const br={...DEFAULT_BRIEF},cid=uid();
-  const demo=[['s18',.72,1.3,1.1],['s1',1.15,.9,1.2],['s13',.95,1.4,.8],['s27',1.05,.7,.9],['s3',null]];
-  demo.forEach(([id,fv,fc,fr])=>{
-    const k=state.kols.find(x=>x.id===id);if(!k)return;
+  let br={...DEFAULT_BRIEF};const cid=uid();
+  const mult=[[.72,1.3,1.1],[1.15,.9,1.2],[.95,1.4,.8],[1.05,.7,.9],[null]];
+  let picks=['s18','s1','s13','s27','s3'].map(id=>state.kols.find(x=>x.id===id)),name='範例｜美妝新品上市 ';
+  // 名單裡沒有內建範例 KOL 時（例如只匯入真實資料），改用目前需求推薦出來的前 5 位，實際成效是模擬的
+  if(!picks.some(Boolean)){br={...state.brief};picks=recommend(br).picked.slice(0,5).map(e=>e.k);name='模擬結案（實際成效為虛構）'}
+  picks.forEach((k,i)=>{
+    if(!k)return;const [fv,fc,fr]=mult[i];
     const e=evaluate(k,br);
-    const rec={id:uid(),cid,campaign:'範例｜美妝新品上市 '+today(),date:today(),kolId:k.id,kolName:k.name,platform:k.platform,cost:k.price,aov:br.aov,base:e.p.base,pred:{imp:e.p.imp,clicks:e.p.clicks,conv:e.p.conv,revenue:e.p.revenue},actual:null};
+    const rec={id:uid(),cid,campaign:name+today(),date:today(),kolId:k.id,kolName:k.name,platform:k.platform,cost:k.price,aov:br.aov,base:e.p.base,pred:{imp:e.p.imp,clicks:e.p.clicks,conv:e.p.conv,revenue:e.p.revenue},actual:null};
     if(fv){const imp=Math.round(e.p.imp*fv),clicks=Math.round(e.p.clicks*fv*fc),conv=Math.round(e.p.conv*fv*fc*fr);rec.actual={imp,clicks,conv,revenue:conv*br.aov}}
     state.campaigns.push(rec);
   });

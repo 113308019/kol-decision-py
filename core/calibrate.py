@@ -3,6 +3,7 @@ import copy
 import math
 
 from .constants import DEFAULT_BRIEF, PLATFORMS
+from .recommend import recommend
 from .scoring import evaluate
 from .utils import js_round, today, uid
 
@@ -83,18 +84,25 @@ def make_campaign_rows(name, picked, brief):
     return rows
 
 
-def demo_campaigns(kols, calib):
-    """範例結案資料（跟網頁版相同的 5 筆）。"""
+def demo_campaigns(kols, calib, brief=None):
+    """範例結案資料（跟網頁版相同的 5 筆）。
+    名單裡沒有內建範例 KOL 時（例如只匯入真實資料），改用目前需求推薦出來的前 5 位，實際成效是模擬的。"""
     br = dict(DEFAULT_BRIEF)
     cid = uid()
-    demo = [("s18", 0.72, 1.3, 1.1), ("s1", 1.15, 0.9, 1.2), ("s13", 0.95, 1.4, 0.8), ("s27", 1.05, 0.7, 0.9), ("s3", None, None, None)]
+    mult = [(0.72, 1.3, 1.1), (1.15, 0.9, 1.2), (0.95, 1.4, 0.8), (1.05, 0.7, 0.9), (None, None, None)]
+    ids = ["s18", "s1", "s13", "s27", "s3"]
+    picks = [next((x for x in kols if x["id"] == kid), None) for kid in ids]
+    name = "範例｜美妝新品上市 "
+    if not any(picks):
+        br = dict(brief or DEFAULT_BRIEF)
+        picks = [e["k"] for e in recommend(kols, br, calib)["picked"][:5]]
+        name = "模擬結案（實際成效為虛構）"
     rows = []
-    for kid, fv, fc, fr in demo:
-        k = next((x for x in kols if x["id"] == kid), None)
+    for k, (fv, fc, fr) in zip(picks, mult):
         if not k:
             continue
         e = evaluate(k, br, calib)
-        rec = {"id": uid(), "cid": cid, "campaign": "範例｜美妝新品上市 " + today(), "date": today(), "kol_id": k["id"],
+        rec = {"id": uid(), "cid": cid, "campaign": name + today(), "date": today(), "kol_id": k["id"],
                "kol_name": k["name"], "platform": k["platform"], "cost": k["price"], "aov": br["aov"],
                "base": dict(e["p"]["base"]),
                "pred": {"imp": e["p"]["imp"], "clicks": e["p"]["clicks"], "conv": e["p"]["conv"], "revenue": e["p"]["revenue"]},

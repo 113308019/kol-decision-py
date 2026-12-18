@@ -81,6 +81,14 @@ class CalibrateTest(unittest.TestCase):
 
 
 class ImportTest(unittest.TestCase):
+    def test_demo_campaigns_without_samples(self):
+        # 只匯入真實資料、沒有內建範例 KOL 時，改用目前需求推薦的人做模擬結案
+        kols = [k for k in sample_kols() if k["id"] not in ("s18", "s1", "s13", "s27", "s3")]
+        camps = demo_campaigns(kols, fresh_calib(), DEFAULT_BRIEF)
+        self.assertGreaterEqual(len(camps), 1)
+        self.assertTrue(camps[0]["campaign"].startswith("模擬結案"))
+        self.assertTrue(any(c["actual"] for c in camps))
+
     def test_import_merge(self):
         st = AppState()
         text = "name,platform,followers,avg_views,avg_likes,avg_comments,price\n新人,IG,1000,100,10,1,500\n"

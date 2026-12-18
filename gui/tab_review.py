@@ -247,7 +247,7 @@ class ReviewTab:
 
     def _load_demo(self):
         st = self.app.state
-        st.campaigns.extend(demo_campaigns(st.kols, st.calib))
+        st.campaigns.extend(demo_campaigns(st.kols, st.calib, st.brief))
         self.app.persist()
         self.render()
         self.app.tabs["data"].render()
