@@ -12,6 +12,25 @@ def num_str(x):
     return str(x)
 
 
+# ---------- 業配表現 ----------
+# sp_ratio：業配影片觀看的中位數 ÷ 一般影片觀看的中位數（1 代表業配不掉量）
+# sp_n：找到幾支業配影片；sp_share：業配影片占近期影片的比例
+# 業配支數少時結果不穩，所以往 1 拉回（加 2 支「表現普通」的虛擬影片一起平均）
+def sp_adj(k):
+    n, r = k.get("sp_n") or 0, k.get("sp_ratio")
+    return (n * r + 2) / (n + 2) if n > 0 and is_num(r) and r > 0 else 1
+
+
+def sp_ok(k):
+    """至少 3 支業配、而且業配不太掉量，才算「證實很會業配」。"""
+    return (k.get("sp_n") or 0) >= 3 and sp_adj(k) >= 0.85
+
+
+def sp_text(k):
+    r = k.get("sp_ratio")
+    return f"{js_round(r * 100)}%（{num_str(k.get('sp_n') or 0)} 支業配）" if is_num(r) else "沒有資料"
+
+
 def bench_of(k):
     return BENCH.get(k.get("platform"), BENCH["IG"])
 
@@ -57,6 +76,10 @@ def fit_of(k, brief):
         cat = js_round(60 * (0.5 + 0.5 * len(matched) / len(kws))) if matched else 0
     else:
         cat = 40
+    # 受眾契合路線：關鍵字不符，但業配表現證實能把各種產品拍好 → 關鍵字項給基本分 30，改看受眾性別、年齡
+    cross = False
+    if kws and not matched and sp_ok(k):
+        cat, cross = 30, True
 
     g = 20
     if brief.get("gender") == "female":
@@ -70,14 +93,14 @@ def fit_of(k, brief):
         j = AGES.index(k["main_age"]) if k.get("main_age") in AGES else -1
         a = 20 if i == j else (10 if j >= 0 and abs(i - j) == 1 else 0)
 
-    return {"total": js_round(cat + g + a), "cat": cat, "g": g, "a": a, "matched": matched, "kw_count": len(kws)}
+    return {"total": js_round(cat + g + a), "cat": cat, "g": g, "a": a, "matched": matched, "kw_count": len(kws), "cross": cross}
 
 
 def predict(k, brief, fit, calib):
     """預測曝光、點擊、轉換、營收、ROI。calib 是各平台的校正係數。"""
     c = calib.get(k["platform"]) or {"views": 1, "ctr": 1, "cvr": 1}
     b = bench_of(k)
-    base = {"imp": k["avg_views"], "ctr": b["ctr"] * (0.5 + fit / 100), "cvr": brief["cvr"] / 100}
+    base = {"imp": k["avg_views"] * sp_adj(k), "ctr": b["ctr"] * (0.5 + fit / 100), "cvr": brief["cvr"] / 100}
     imp = base["imp"] * c["views"]
     clicks = imp * base["ctr"] * c["ctr"]
     conv = clicks * base["cvr"] * c["cvr"]
@@ -119,6 +142,11 @@ def reasons(e, brief):
     if f["matched"]:
         extra = f"（{len(f['matched'])}/{f['kw_count']}）" if len(f["matched"]) < f["kw_count"] else ""
         good.append(f"內容標籤符合需求：{'、'.join(f['matched'])}{extra}")
+    if f.get("cross"):
+        good.append("跨類型創作者：內容主題跟需求不同，但業配表現好，改用受眾契合判斷")
+    sn, sa = k.get("sp_n") or 0, sp_adj(k)
+    if sn >= 2 and sa >= 0.9:
+        good.append(f"業配影片觀看約是一般影片的 {js_round(k['sp_ratio'] * 100)}%（{num_str(sn)} 支業配），觀眾不排斥業配")
     erx = m["er"] / b["er"]
     if erx >= 1.2:
         good.append(f"互動率 {pct(m['er'])}，是 {PLAT_LABEL.get(k['platform'], k['platform'])} 平均的 {erx:.1f} 倍")
@@ -128,6 +156,8 @@ def reasons(e, brief):
         good.append(f"每千次觀看 NT${fmt(m['cpm'])}，低於平台基準 NT${b['cpm']}")
     if brief.get("gender") != "all" and f["g"] >= 16:
         good.append(f"受眾性別接近目標（女性約 {num_str(k['female_pct'])}%）")
+    if sn >= 2 and sa < 0.75:
+        bad.append(f"業配影片觀看只有一般影片的 {js_round(k['sp_ratio'] * 100)}%，業配容易掉量")
     for fl in m["flags"]:
         bad.append(fl["t"])
     if is_num(m["cpm"]) and m["cpm"] > b["cpm"] * 1.5:

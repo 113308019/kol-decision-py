@@ -33,6 +33,15 @@ def _clean_num(x):
     return int(x) if isinstance(x, float) and x.is_integer() else x
 
 
+def _norm_sp(k):
+    """業配表現欄位是選填：沒資料時 sp_ratio、sp_share 是 None，sp_n 是 0。"""
+    blank = lambda v: v is None or str(v).strip() == ""
+    k["sp_ratio"] = None if blank(k.get("sp_ratio")) else to_num(k["sp_ratio"], None)
+    k["sp_share"] = None if blank(k.get("sp_share")) else to_num(k["sp_share"], None)
+    k["sp_n"] = _clean_num(to_num(k.get("sp_n") or 0, 0))
+    return k
+
+
 def _norm_kol(k):
     """補齊欄位、把數字欄位轉成數字、標籤轉成清單。"""
     k = dict(k)
@@ -45,6 +54,7 @@ def _norm_kol(k):
     k["tags"] = tags
     k.setdefault("id", "i" + uid())
     k["ig"] = str(k.get("ig") or "").lstrip("@").lower()
+    _norm_sp(k)
     for f in ("name", "handle", "platform", "category", "main_age", "source"):
         k[f] = str(k.get(f) or "")
     return k
@@ -276,7 +286,9 @@ def import_csv(state, text, mode="merge"):
              "followers": num("followers", None), "avg_views": num("avg_views", None), "avg_likes": num("avg_likes", None),
              "avg_comments": num("avg_comments", None), "posts_30d": num("posts_30d", 4), "growth_30d": num("growth_30d", 0),
              "price": num("price", None), "female_pct": clamp(num("female_pct", 50)),
-             "main_age": o.get("main_age") if o.get("main_age") in AGES else "25-34", "source": o.get("source") or "CSV 匯入"}
+             "main_age": o.get("main_age") if o.get("main_age") in AGES else "25-34", "source": o.get("source") or "CSV 匯入",
+             "sp_ratio": o.get("sp_ratio"), "sp_n": o.get("sp_n"), "sp_share": o.get("sp_share")}
+        _norm_sp(k)
         why = []
         if not k["name"]:
             why.append("沒有名稱")

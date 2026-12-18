@@ -529,7 +529,7 @@ const GOALS={
   convert:{label:'轉換',w:{fit:.45,er:.25,reach:.10,cost:.20}}
 };
 const PART_LABEL={fit:'契合度',er:'互動品質',reach:'觸及效率',cost:'成本效益'};
-const FIELDS=['name','handle','platform','category','tags','followers','avg_views','avg_likes','avg_comments','posts_30d','growth_30d','price','female_pct','main_age','source','ig'];
+const FIELDS=['name','handle','platform','category','tags','followers','avg_views','avg_likes','avg_comments','posts_30d','growth_30d','price','female_pct','main_age','source','ig','sp_ratio','sp_n','sp_share'];
 
 const SAMPLE_KOLS=[
  ["小鹿的保養日記", "deer.skincare", "IG", "美妝保養", 86000, 24000, 2600, 180, 14, 2.1, 18000, 88, "18-24", ["美妝", "保養", "彩妝"]],
@@ -595,8 +595,14 @@ const SAMPLE_KOLS=[
  ["日本自由行筆記", "japan.free.trip", "YouTube", "旅遊", 290000, 75700, 8990, 677, 17, 1.9, 75000, 67, "25-34", ["日本", "旅遊", "自由行"]],
  ["背包客阿宏", "backpack.hong", "IG", "旅遊", 72000, 13700, 2830, 213, 7, 1.9, 19000, 44, "25-34", ["背包", "旅遊", "省錢"]],
  ["職場生存術", "work.survival", "YouTube", "職涯成長", 205000, 27300, 6010, 453, 4, 0.4, 65000, 50, "25-34", ["職場", "面試", "履歷"]],
- ["讀書心得 Joy", "joy.books", "IG", "職涯成長", 66000, 17600, 2360, 178, 7, 2.4, 18000, 82, "25-34", ["閱讀", "書單", "成長"]]
+ ["讀書心得 Joy", "joy.books", "IG", "職涯成長", 66000, 17600, 2360, 178, 7, 2.4, 18000, 82, "25-34", ["閱讀", "書單", "成長"]],
+ ["創意短劇工作室","creative.skit","YouTube","搞笑娛樂",380000,160000,7200,1100,5,1.8,95000,52,"18-24",["搞笑","短劇","創意","整人"]],
+ ["生活怪奇研究所","weird.life.lab","YouTube","搞笑娛樂",210000,85000,4300,650,6,2.2,60000,48,"18-24",["搞笑","實驗","挑戰","日常"]],
+ ["雜學王阿哲","zhe.knowsall","IG","知識娛樂",96000,26000,2900,240,14,2,20000,55,"25-34",["冷知識","搞笑","日常"]]
 ].map((r,i)=>({id:'s'+(i+1),name:r[0],handle:r[1],platform:r[2],category:r[3],tags:r[13]||CAT_TAGS[r[3]]||[r[3]],followers:r[4],avg_views:r[5],avg_likes:r[6],avg_comments:r[7],posts_30d:r[8],growth_30d:r[9],price:r[10],female_pct:r[11],main_age:r[12],source:'範例資料'}));
+/* 範例的業配表現（虛構）：handle → [業配影片觀看÷一般影片觀看, 業配支數, 業配占比] */
+const SAMPLE_SPONSOR={'creative.skit':[1.12,7,.35],'weird.life.lab':[.95,5,.3],'zhe.knowsall':[1.05,4,.3],'deer.skincare':[.85,3,.2],'erin.makeup':[.55,4,.4],'sweet.makeup.tt':[.92,5,.3],'axiang.tech':[.9,6,.5],'coachivy':[.7,3,.25],'joanne.eats':[1,4,.3],'chubby.eats.tpe':[.6,6,.5]};
+SAMPLE_KOLS.forEach(k=>{const s=SAMPLE_SPONSOR[k.handle];if(s){k.sp_ratio=s[0];k.sp_n=s[1];k.sp_share=s[2]}});
 
 const DEFAULT_BRIEF={budget:150000,goal:'convert',keywords:'美妝、保養',gender:'female',age:'18-24',platforms:['IG','YouTube','TikTok','X'],cvr:3,aov:1290,maxKol:6,excludeHigh:true};
 const freshCalib=()=>({IG:{views:1,ctr:1,cvr:1},YouTube:{views:1,ctr:1,cvr:1},TikTok:{views:1,ctr:1,cvr:1},X:{views:1,ctr:1,cvr:1}});
@@ -631,21 +637,37 @@ function metrics(k){
   return {er,reach,cpm,cl,flags,risk,level:risk>=45?'high':risk>=20?'mid':'low'};
 }
 const RISK_LABEL={low:'低風險',mid:'中風險',high:'高風險'};
+/* ---------- 業配表現 ----------
+   sp_ratio：業配影片觀看的中位數 ÷ 一般影片觀看的中位數（1 代表業配不掉量）
+   sp_n：找到幾支業配影片；sp_share：業配影片占近期影片的比例
+   業配支數少時結果不穩，所以往 1 拉回（加 2 支「表現普通」的虛擬影片一起平均）
+   跨類型路線：至少 3 支業配、調整後比值 ≥ 0.85，關鍵字不符時改用受眾契合判斷 */
+const SPON_RE=/本(集|影片|片|支影片).{0,8}(由|感謝).{0,20}(贊助|提供|合作)|贊助商|業配|工商時間|#合作|#ad\b|#sponsored|sponsored by|paid promotion|感謝.{0,15}(贊助|合作夥伴)/i;
+function spAdj(k){const n=+k.sp_n||0,r=+k.sp_ratio;return n>0&&k.sp_ratio!=null&&isFinite(r)&&r>0?(n*r+2)/(n+2):1}
+function spOK(k){return (+k.sp_n||0)>=3&&spAdj(k)>=.85}   // 至少 3 支業配、而且業配不太掉量，才算「證實很會業配」
+function spStats(vids){
+  const med=a=>{a=a.slice().sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
+  const sp=vids.filter(v=>v.paid).map(v=>v.views),no=vids.filter(v=>!v.paid).map(v=>v.views);
+  return {sp_n:sp.length,sp_share:vids.length?+(sp.length/vids.length).toFixed(2):0,sp_ratio:sp.length&&no.length&&med(no)>0?+(med(sp)/med(no)).toFixed(2):null};
+}
+const spText=k=>k.sp_ratio!=null&&isFinite(+k.sp_ratio)?`${Math.round(k.sp_ratio*100)}%（${k.sp_n} 支業配）`:'沒有資料';
 function fitOf(k,br){
   const kws=splitTags(br.keywords);
   const terms=[...(k.tags||[]),k.category||'',k.name||''].map(x=>String(x).toLowerCase()).filter(Boolean);
   const matched=kws.filter(w=>{const q=w.toLowerCase();return terms.some(t=>t.includes(q)||(t.length>=2&&q.includes(t)&&t.length/q.length>=.6))});
   let cat=kws.length?(matched.length?Math.round(60*(.5+.5*matched.length/kws.length)):0):40;
+  /* 受眾契合路線：關鍵字不符，但業配表現證實能把各種產品拍好 → 關鍵字項給基本分 30，改看受眾性別、年齡 */
+  let cross=false;if(kws.length&&!matched.length&&spOK(k)){cat=30;cross=true}
   let g=20;
   if(br.gender==='female')g=20*Math.max(0,1-Math.abs(80-k.female_pct)/60);
   if(br.gender==='male')g=20*Math.max(0,1-Math.abs(20-k.female_pct)/60);
   let a=20;
   if(br.age!=='all'){const i=AGES.indexOf(br.age),j=AGES.indexOf(k.main_age);a=i===j?20:(j>=0&&Math.abs(i-j)===1?10:0)}
-  return {total:Math.round(cat+g+a),cat,g,a,matched,kwCount:kws.length};
+  return {total:Math.round(cat+g+a),cat,g,a,matched,kwCount:kws.length,cross};
 }
 function predict(k,br,fit){
   const c=state.calib[k.platform]||{views:1,ctr:1,cvr:1};const b=BENCH[k.platform]||BENCH.IG;
-  const base={imp:k.avg_views,ctr:b.ctr*(.5+fit/100),cvr:br.cvr/100};
+  const base={imp:k.avg_views*spAdj(k),ctr:b.ctr*(.5+fit/100),cvr:br.cvr/100};   // 業配影片的觀看用業配表現調整
   const imp=base.imp*c.views,clicks=imp*base.ctr*c.ctr,conv=clicks*base.cvr*c.cvr,revenue=conv*br.aov;
   const roi=k.price>0?(revenue-k.price)/k.price:0;
   const eng=(k.avg_likes+k.avg_comments)*c.views;
@@ -675,11 +697,15 @@ function recommend(br){
 function reasons(e,br){
   const r=[],b=BENCH[e.k.platform];
   if(e.f.matched.length)r.push(`內容標籤符合需求：${e.f.matched.join('、')}${e.f.matched.length<e.f.kwCount?`（${e.f.matched.length}/${e.f.kwCount}）`:''}`);
+  if(e.f.cross)r.push('跨類型創作者：內容主題跟需求不同，但業配表現好，改用受眾契合判斷');
+  const sn=+e.k.sp_n||0,sa=spAdj(e.k);
+  if(sn>=2&&sa>=.9)r.push(`業配影片觀看約是一般影片的 ${Math.round(e.k.sp_ratio*100)}%（${sn} 支業配），觀眾不排斥業配`);
   const erx=e.m.er/b.er;if(erx>=1.2)r.push(`互動率 ${pct(e.m.er)}，是 ${PLAT_LABEL[e.k.platform]} 平均的 ${erx.toFixed(1)} 倍`);
   if(e.m.reach/b.reach>=1.2)r.push(`平均觀看達粉絲數的 ${pct(e.m.reach,0)}`);
   if(isFinite(e.m.cpm)&&e.m.cpm<b.cpm*.85)r.push(`每千次觀看 NT$${fmt(e.m.cpm)}，低於平台基準 NT$${b.cpm}`);
   if(br.gender!=='all'&&e.f.g>=16)r.push(`受眾性別接近目標（女性約 ${e.k.female_pct}%）`);
   const w=[];
+  if(sn>=2&&sa<.75)w.push(`業配影片觀看只有一般影片的 ${Math.round(e.k.sp_ratio*100)}%，業配容易掉量`);
   e.m.flags.forEach(f=>w.push(f.t));
   if(isFinite(e.m.cpm)&&e.m.cpm>b.cpm*1.5)w.push(`報價偏高：每千次觀看 NT$${fmt(e.m.cpm)}`);
   return {good:r.slice(0,3),bad:w.slice(0,2)};
@@ -860,6 +886,7 @@ function renderRanking(){
         <tr><td>留言／按讚</td><td class="n">${pct(e.m.cl,1)}</td><td class="n">—</td></tr>
         <tr><td>近 30 天發文</td><td class="n">${fmt(e.k.posts_30d)} 篇</td><td class="n">—</td></tr>
         <tr><td>近 30 天粉絲成長</td><td class="n">${e.k.growth_30d}%</td><td class="n">—</td></tr>
+        <tr><td>業配觀看÷一般影片</td><td class="n">${spText(e.k)}</td><td class="n">100%</td></tr>
       </table></div></div>
       <div><h3>分數組成</h3><div class="scroll"><table class="t">
         <tr><th>面向</th><th class="n">原始分</th><th class="n">權重</th><th class="n">得分</th></tr>
@@ -1052,6 +1079,8 @@ function renderData(){
       <tr><td><code>female_pct</code></td><td>受眾女性比例（%），API 拿不到時填估計值</td></tr>
       <tr><td><code>main_age</code></td><td>主要受眾年齡：${AGES.join('、')}</td></tr>
       <tr><td><code>source</code></td><td>資料來源備註</td></tr>
+      <tr><td><code>sp_ratio</code></td><td>業配表現（選填）：業配影片觀看中位數 ÷ 一般影片觀看中位數，1 代表業配不掉量。YouTube 搜尋會自動算</td></tr>
+      <tr><td><code>sp_n／sp_share</code></td><td>找到幾支業配影片、業配占近期影片的比例（選填）</td></tr>
     </table></div></div>
     <div class="panel"><h3>整包備份與還原</h3>
       <p class="hint">資料只存在這台裝置的瀏覽器。要換裝置（例如電腦換 iPad），先在原本的裝置按「匯出全部資料」，再到新裝置按「匯入全部資料」選那個檔案。包含 KOL、結案紀錄、模型校正、合作條件和候選人資料庫新增的帳號；不包含 API key 和權杖。</p>
@@ -1156,7 +1185,8 @@ function doImport(){
     const k={id:'i'+uid(),name:o.name,handle:(o.handle||'').replace(/^@/,''),platform:plat,ig:(o.ig||'').replace(/^@/,'').toLowerCase(),category:o.category||'',tags:splitTags(o.tags).length?splitTags(o.tags):(o.category?(CAT_TAGS[o.category]||[o.category]):[]),
       followers:num('followers',NaN),avg_views:num('avg_views',NaN),avg_likes:num('avg_likes',NaN),avg_comments:num('avg_comments',NaN),
       posts_30d:num('posts_30d',4),growth_30d:num('growth_30d',0),price:num('price',NaN),female_pct:clamp(num('female_pct',50)),
-      main_age:AGES.includes(o.main_age)?o.main_age:'25-34',source:o.source||'CSV 匯入'};
+      main_age:AGES.includes(o.main_age)?o.main_age:'25-34',source:o.source||'CSV 匯入',
+      sp_ratio:num('sp_ratio',null),sp_n:num('sp_n',0),sp_share:num('sp_share',null)};
     const why=[];if(!k.name)why.push('沒有名稱');if(!plat)why.push('平台無法辨識');
     ['followers','avg_views','avg_likes','avg_comments','price'].forEach(f=>{if(!isFinite(k[f]))why.push(f+' 不是數字')});
     if(why.length)bad.push(`第 ${i+2} 列：${why.join('、')}`);else ok.push(k);
@@ -1289,12 +1319,14 @@ async function ytSearch(){
       const c=check[i],title=c.ch.snippet.title;
       setProg(`檢查近期影片內容：${title}（${i+1}/${check.length}）`,.2+.8*i/check.length);
       try{
-        const pl=await ytGet('playlistItems',{part:'contentDetails',playlistId:c.ch.contentDetails.relatedPlaylists.uploads,maxResults:12});
-        const items=pl.items||[];if(!items.length){excluded.push([title,'沒有近期影片']);continue}
+        const pl=await ytGet('playlistItems',{part:'contentDetails',playlistId:c.ch.contentDetails.relatedPlaylists.uploads,maxResults:30});
+        const items30=pl.items||[],items=items30.slice(0,12);if(!items.length){excluded.push([title,'沒有近期影片']);continue}
         const times=items.map(x=>x.contentDetails.videoPublishedAt).filter(Boolean).map(t=>new Date(t));
-        const vs=await ytGet('videos',{part:'snippet,statistics,status',id:items.map(x=>x.contentDetails.videoId).join(',')});
-        const vids=(vs.items||[]).map(v=>({title:v.snippet.title||'',tags:v.snippet.tags||[],desc:(v.snippet.description||'').slice(0,400),full:(v.snippet.description||'').slice(0,3000),cat:v.snippet.categoryId,kids:!!(v.status&&v.status.madeForKids),
+        const vs=await ytGet('videos',{part:'snippet,statistics,status,paidProductPlacementDetails',id:items30.map(x=>x.contentDetails.videoId).join(',')});
+        const order=items30.map(x=>x.contentDetails.videoId);
+        const vidsAll=(vs.items||[]).sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id)).map(v=>({paid:!!(v.paidProductPlacementDetails&&v.paidProductPlacementDetails.hasPaidProductPlacement)||SPON_RE.test(v.snippet.description||''),title:v.snippet.title||'',tags:v.snippet.tags||[],desc:(v.snippet.description||'').slice(0,400),full:(v.snippet.description||'').slice(0,3000),cat:v.snippet.categoryId,kids:!!(v.status&&v.status.madeForKids),
           views:+v.statistics.viewCount||0,likes:v.statistics.likeCount!=null?+v.statistics.likeCount:null,comments:v.statistics.commentCount!=null?+v.statistics.commentCount:null}));
+        const vids=vidsAll.slice(0,12);   // 一般指標只看最近 12 支；業配表現看最近 30 支
         if(!vids.length){excluded.push([title,'沒有近期影片']);continue}
         const frac=f=>vids.filter(f).length/vids.length;
         if(isSimplified(vids.map(v=>v.title).join(' '))){excluded.push([title,'影片以簡體中文為主']);continue}
@@ -1309,6 +1341,7 @@ async function ytSearch(){
         c.data={avg_views:avgOf(vids.map(v=>v.views)),avg_likes:avgOf(vids.map(v=>v.likes)),avg_comments:avgOf(vids.map(v=>v.comments)),posts_30d:times.filter(t=>now-t<=30*864e5).length};
         c.share=share;c.score=3*share+.5*Math.min(c.hits,3)+(c.chMatch?1:0);
         c.tags=extractTags(vids,words,title,c.topics);
+        c.sp=spStats(vidsAll);
         {const own=findIgHandles(c.ch.snippet.description||''),cnt=countIgHandles(vids.map(v=>v.full));
          const freq=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
          c.ig=own[0]||(freq.length&&freq[0][1]>=Math.max(2,vids.length*.5)?freq[0][0]:'');
@@ -1323,7 +1356,7 @@ async function ytSearch(){
     ytResults=scored.slice(0,want).map(c=>{
       const sn=c.ch.snippet,handle=(sn.customUrl||c.ch.id).replace(/^@/,'');
       const k={id:'y'+uid(),name:sn.title,handle,platform:'YouTube',category:label,tags:c.tags,followers:c.subs,...c.data,growth_30d:0,
-        price:estimatePrice(c.subs),female_pct:female,main_age:age,source:`YouTube API ${today()}（報價與受眾為估計）`,ig:c.ig||''};
+        price:estimatePrice(c.subs),female_pct:female,main_age:age,source:`YouTube API ${today()}（報價與受眾為估計）`,ig:c.ig||'',...c.sp};
       return {k,ig:c.ig,share:c.share,removed:rmKeys.has(kolKey(k)),exists:state.kols.some(x=>kolKey(x)===kolKey(k))};
     });
     setProg(`完成：找到 ${ytResults.length} 位，排除 ${excluded.length} 個頻道。`,1);

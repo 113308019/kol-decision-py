@@ -3,7 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from core.constants import BENCH, PARTS, PART_LABEL, PLAT_LABEL, PLATFORMS
-from core.scoring import evaluate, num_str, partner_of
+from core.scoring import evaluate, num_str, partner_of, sp_text
 from core.utils import fmt, fmt_w, is_num, js_round, pct, signed_pct
 
 from .theme import C
@@ -138,6 +138,7 @@ class RankingTab:
             ["留言／按讚", pct(m["cl"], 1), "—"],
             ["近 30 天發文", f"{fmt(k['posts_30d'])} 篇", "—"],
             ["近 30 天粉絲成長", f"{num_str(k['growth_30d'])}%", "—"],
+            ["業配觀看÷一般影片", sp_text(k), "100%"],
         ], num_cols=(1, 2)).pack(anchor="w", fill="x")
 
         c2 = tk.Frame(body, bg=C["surface"])

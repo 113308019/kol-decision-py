@@ -36,16 +36,22 @@ PARTS = ["fit", "er", "reach", "cost"]
 PART_LABEL = {"fit": "契合度", "er": "互動品質", "reach": "觸及效率", "cost": "成本效益"}
 RISK_LABEL = {"low": "低風險", "mid": "中風險", "high": "高風險"}
 
-# CSV 欄位（匯入匯出都用這個順序）
+# CSV 欄位（匯入匯出都用這個順序）。sp_ 開頭是業配表現，選填
 FIELDS = ["name", "handle", "platform", "category", "tags", "followers", "avg_views", "avg_likes",
-          "avg_comments", "posts_30d", "growth_30d", "price", "female_pct", "main_age", "source", "ig"]
+          "avg_comments", "posts_30d", "growth_30d", "price", "female_pct", "main_age", "source", "ig",
+          "sp_ratio", "sp_n", "sp_share"]
+
+# 範例的業配表現（虛構）：帳號 → (業配影片觀看 ÷ 一般影片觀看, 業配支數, 業配占比)
+SAMPLE_SPONSOR = {"creative.skit": (1.12, 7, .35), "weird.life.lab": (.95, 5, .3), "zhe.knowsall": (1.05, 4, .3),
+                  "deer.skincare": (.85, 3, .2), "erin.makeup": (.55, 4, .4), "sweet.makeup.tt": (.92, 5, .3),
+                  "axiang.tech": (.9, 6, .5), "coachivy": (.7, 3, .25), "joanne.eats": (1, 4, .3), "chubby.eats.tpe": (.6, 6, .5)}
 
 DEFAULT_BRIEF = {
     "budget": 150000, "goal": "convert", "keywords": "美妝、保養", "gender": "female", "age": "18-24",
     "platforms": ["IG", "YouTube", "TikTok", "X"], "cvr": 3, "aov": 1290, "max_kol": 6, "exclude_high": True,
 }
 
-# 範例 KOL（64 位，全部是虛構資料，只用來測試與示範）
+# 範例 KOL（67 位，全部是虛構資料，只用來測試與示範）
 # 欄位：名稱、帳號、平台、分類、粉絲、平均觀看、平均讚、平均留言、近30天發文、近30天成長%、報價、女性%、主要年齡、標籤
 _SAMPLE_ROWS = [
     ['小鹿的保養日記', 'deer.skincare', 'IG', '美妝保養', 86000, 24000, 2600, 180, 14, 2.1, 18000, 88, '18-24', ['美妝', '保養', '彩妝']],
@@ -112,6 +118,9 @@ _SAMPLE_ROWS = [
     ['背包客阿宏', 'backpack.hong', 'IG', '旅遊', 72000, 13700, 2830, 213, 7, 1.9, 19000, 44, '25-34', ['背包', '旅遊', '省錢']],
     ['職場生存術', 'work.survival', 'YouTube', '職涯成長', 205000, 27300, 6010, 453, 4, 0.4, 65000, 50, '25-34', ['職場', '面試', '履歷']],
     ['讀書心得 Joy', 'joy.books', 'IG', '職涯成長', 66000, 17600, 2360, 178, 7, 2.4, 18000, 82, '25-34', ['閱讀', '書單', '成長']],
+    ['創意短劇工作室', 'creative.skit', 'YouTube', '搞笑娛樂', 380000, 160000, 7200, 1100, 5, 1.8, 95000, 52, '18-24', ['搞笑', '短劇', '創意', '整人']],
+    ['生活怪奇研究所', 'weird.life.lab', 'YouTube', '搞笑娛樂', 210000, 85000, 4300, 650, 6, 2.2, 60000, 48, '18-24', ['搞笑', '實驗', '挑戰', '日常']],
+    ['雜學王阿哲', 'zhe.knowsall', 'IG', '知識娛樂', 96000, 26000, 2900, 240, 14, 2, 20000, 55, '25-34', ['冷知識', '搞笑', '日常']],
 ]
 
 
@@ -124,6 +133,9 @@ def sample_kols():
             "id": f"s{i + 1}", "name": r[0], "handle": r[1], "platform": r[2], "category": r[3],
             "tags": list(tags), "followers": r[4], "avg_views": r[5], "avg_likes": r[6], "avg_comments": r[7],
             "posts_30d": r[8], "growth_30d": r[9], "price": r[10], "female_pct": r[11], "main_age": r[12],
-            "source": "範例資料", "ig": "",
+            "source": "範例資料", "ig": "", "sp_ratio": None, "sp_n": 0, "sp_share": None,
         })
+        sp = SAMPLE_SPONSOR.get(r[1])
+        if sp:
+            out[-1].update(sp_ratio=sp[0], sp_n=sp[1], sp_share=sp[2])
     return out

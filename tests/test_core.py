@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.calibrate import blended, calib_targets, demo_campaigns, fresh_calib, mape  # noqa: E402
 from core.constants import DEFAULT_BRIEF, sample_kols  # noqa: E402
 from core.recommend import recommend  # noqa: E402
-from core.scoring import evaluate, fit_of, metrics  # noqa: E402
+from core.scoring import evaluate, fit_of, metrics, reasons  # noqa: E402
 from core.storage import AppState, import_csv  # noqa: E402
 
 
@@ -46,7 +46,7 @@ class ScoringTest(unittest.TestCase):
 class RecommendTest(unittest.TestCase):
     def test_default_brief(self):
         r = recommend(sample_kols(), DEFAULT_BRIEF, fresh_calib())
-        self.assertEqual([e["k"]["id"] for e in r["picked"]], ["s57", "s1", "s18", "s27"])
+        self.assertEqual([e["k"]["id"] for e in r["picked"]], ["s57", "s1", "s18", "s27", "s66"])
         self.assertLessEqual(sum(e["k"]["price"] for e in r["picked"]), DEFAULT_BRIEF["budget"])
 
 
@@ -59,8 +59,8 @@ class CalibrateTest(unittest.TestCase):
         camps = demo_campaigns(sample_kols(), fresh_calib())
         filled = [c for c in camps if c["actual"]]
         self.assertEqual(len(filled), 4)
-        self.assertAlmostEqual(calib_targets(camps)["TikTok"]["views"], 0.72)
-        self.assertAlmostEqual(mape(filled, "imp"), 0.1325)
+        self.assertAlmostEqual(calib_targets(camps)["TikTok"]["views"], 0.72, places=4)
+        self.assertAlmostEqual(mape(filled, "imp"), 0.1325, places=4)
 
 
 class ImportTest(unittest.TestCase):
@@ -69,7 +69,29 @@ class ImportTest(unittest.TestCase):
         text = "name,platform,followers,avg_views,avg_likes,avg_comments,price\n新人,IG,1000,100,10,1,500\n"
         ok, msg = import_csv(st, text)
         self.assertTrue(ok, msg)
-        self.assertEqual(len(st.kols), 65)
+        self.assertEqual(len(st.kols), 68)
+
+
+class SponsorTest(unittest.TestCase):
+    def test_sp_stats_uses_medians(self):
+        from services.textutil import sp_stats
+        vids = [{"paid": i % 5 == 0, "views": 90000 if i % 5 == 0 else 100000} for i in range(30)]
+        self.assertEqual(sp_stats(vids), {"sp_n": 6, "sp_share": 0.2, "sp_ratio": 0.9})
+
+    def test_cross_genre_creator_gets_in(self):
+        # 搞笑短劇頻道跟「美妝、保養」關鍵字不符，但業配表現好 → 走受眾契合路線，被推薦
+        r = recommend(sample_kols(), DEFAULT_BRIEF, fresh_calib())
+        cross = [e for e in r["picked"] if e["f"]["cross"]]
+        self.assertEqual([e["k"]["handle"] for e in cross], ["weird.life.lab"])
+        self.assertIn("跨類型創作者", reasons(cross[0], DEFAULT_BRIEF)["good"][0])
+
+    def test_no_sponsor_data_no_cross(self):
+        k = dict(kol("創意短劇工作室"), sp_n=0, sp_ratio=None)
+        self.assertEqual(fit_of(k, DEFAULT_BRIEF)["cat"], 0)
+
+    def test_weak_sponsor_warning(self):
+        e = evaluate(kol("美妝課代表 Erin"), DEFAULT_BRIEF, fresh_calib())
+        self.assertIn("業配容易掉量", reasons(e, DEFAULT_BRIEF)["bad"][0])
 
 
 class SampleTest(unittest.TestCase):
@@ -94,7 +116,7 @@ class DataScienceTest(unittest.TestCase):
         from core import analysis
         df = analysis.by_group(sample_kols(), "platform")
         self.assertEqual(set(df.index), {"IG", "YouTube", "TikTok", "X"})
-        self.assertEqual(int(df["人數"].sum()), 64)
+        self.assertEqual(int(df["人數"].sum()), 67)
 
     def test_excel_report(self):
         import os

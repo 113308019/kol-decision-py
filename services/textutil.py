@@ -10,8 +10,24 @@ TOPIC_ZH = {"Health": "健康", "Physical_fitness": "健身", "Sport": "運動",
             "Technology": "科技", "Fashion": "時尚", "Physical_attractiveness": "美妝", "Lifestyle_(sociology)": "生活風格",
             "Video_game_culture": "遊戲", "Hobby": "嗜好", "Pet": "寵物", "Vehicle": "汽車", "Knowledge": "知識"}
 
+# 影片說明裡代表業配的字詞（YouTube 的「含付費宣傳」標記之外，再用這個補強）
+SPON_RE = re.compile(r"本(集|影片|片|支影片).{0,8}(由|感謝).{0,20}(贊助|提供|合作)|贊助商|業配|工商時間|#合作|#ad\b|#sponsored|"
+                     r"sponsored by|paid promotion|感謝.{0,15}(贊助|合作夥伴)", re.I)
+
 _CJK = re.compile(r"[一-鿿]")
 _HASHTAG = re.compile(r"#([^\s#]{2,12})")
+
+
+def sp_stats(vids):
+    """業配表現：業配影片觀看中位數 ÷ 一般影片觀看中位數。vids 每筆要有 paid、views。"""
+    def med(a):
+        a = sorted(a)
+        m = len(a) // 2
+        return a[m] if len(a) % 2 else (a[m - 1] + a[m]) / 2
+    sp = [v["views"] for v in vids if v["paid"]]
+    no = [v["views"] for v in vids if not v["paid"]]
+    ratio = round(med(sp) / med(no), 2) if sp and no and med(no) > 0 else None
+    return {"sp_n": len(sp), "sp_share": round(len(sp) / len(vids), 2) if vids else 0, "sp_ratio": ratio}
 
 
 def has_cjk(t):

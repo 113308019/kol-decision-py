@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from core.utils import clamp, js_round, kol_key, split_tags, today, uid
 
 from .http import NetworkError, get_json
-from .textutil import NOT_KOL, count_ig_handles, extract_tags, find_ig_handles, has_cjk, is_simplified, v_text
+from .textutil import NOT_KOL, SPON_RE, count_ig_handles, extract_tags, find_ig_handles, has_cjk, is_simplified, sp_stats, v_text
 
 YT_BASE = "https://www.googleapis.com/youtube/v3/"
 NETWORK_MSG = "無法連到 YouTube，請確認電腦有連上網路。"
@@ -119,22 +119,27 @@ def search_creators(api, q, words_text="", negs_text="", label="", female=50, ag
         title = c["ch"]["snippet"]["title"]
         progress(f"檢查近期影片內容：{title}（{i + 1}/{len(check)}）", 0.2 + 0.8 * i / len(check))
         try:
-            pl = api.get("playlistItems", {"part": "contentDetails", "maxResults": 12,
+            # 抓最近 30 支：一般指標看前 12 支，業配表現看全部 30 支（一樣只花 1 單位額度）
+            pl = api.get("playlistItems", {"part": "contentDetails", "maxResults": 30,
                                            "playlistId": c["ch"]["contentDetails"]["relatedPlaylists"]["uploads"]})
-            items = pl.get("items", [])
+            items30 = pl.get("items", [])
+            items = items30[:12]
             if not items:
                 excluded.append((title, "沒有近期影片")); continue
             times = [t for t in (_parse_time(x["contentDetails"].get("videoPublishedAt")) for x in items) if t]
-            vs = api.get("videos", {"part": "snippet,statistics,status", "id": ",".join(x["contentDetails"]["videoId"] for x in items)})
-            vids = []
-            for v in vs.get("items", []):
+            order = [x["contentDetails"]["videoId"] for x in items30]
+            vs = api.get("videos", {"part": "snippet,statistics,status,paidProductPlacementDetails", "id": ",".join(order)})
+            vids_all = []
+            for v in sorted(vs.get("items", []), key=lambda v: order.index(v["id"]) if v.get("id") in order else 99):
                 sn, stt = v.get("snippet", {}), v.get("statistics", {})
                 desc_all = sn.get("description") or ""
-                vids.append({"title": sn.get("title") or "", "tags": sn.get("tags") or [], "desc": desc_all[:400], "full": desc_all[:3000],
+                paid = bool((v.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement")) or bool(SPON_RE.search(desc_all))
+                vids_all.append({"paid": paid, "title": sn.get("title") or "", "tags": sn.get("tags") or [], "desc": desc_all[:400], "full": desc_all[:3000],
                              "cat": sn.get("categoryId"), "kids": bool((v.get("status") or {}).get("madeForKids")),
                              "views": int(stt.get("viewCount") or 0),
                              "likes": int(stt["likeCount"]) if stt.get("likeCount") is not None else None,
                              "comments": int(stt["commentCount"]) if stt.get("commentCount") is not None else None})
+            vids = vids_all[:12]
             if not vids:
                 excluded.append((title, "沒有近期影片")); continue
             frac = lambda f: sum(1 for v in vids if f(v)) / len(vids)
@@ -162,6 +167,7 @@ def search_creators(api, q, words_text="", negs_text="", label="", female=50, ag
             c["share"] = share
             c["score"] = 3 * share + 0.5 * min(c["hits"], 3) + (1 if c["ch_match"] else 0)
             c["tags"] = extract_tags(vids, words, title, c["topics"])
+            c["sp"] = sp_stats(vids_all)
             own = find_ig_handles(c["ch"]["snippet"].get("description") or "")
             cnt = count_ig_handles([v["full"] for v in vids])
             freq = sorted(cnt.items(), key=lambda x: -x[1])
@@ -186,7 +192,7 @@ def search_creators(api, q, words_text="", negs_text="", label="", female=50, ag
         handle = (sn.get("customUrl") or c["ch"]["id"]).lstrip("@")
         k = {"id": "y" + uid(), "name": sn["title"], "handle": handle, "platform": "YouTube", "category": label, "tags": c["tags"],
              "followers": c["subs"], **c["data"], "growth_30d": 0, "price": estimate_price(c["subs"]), "female_pct": female,
-             "main_age": age, "source": f"YouTube API {today()}（報價與受眾為估計）", "ig": c["ig"] or ""}
+             "main_age": age, "source": f"YouTube API {today()}（報價與受眾為估計）", "ig": c["ig"] or "", **c["sp"]}
         results.append({"k": k, "ig": c["ig"], "share": c["share"], "removed": kol_key(k) in rm_keys,
                         "exists": bool(state) and any(kol_key(x) == kol_key(k) for x in state.kols)})
     progress(f"完成：找到 {len(results)} 位，排除 {len(excluded)} 個頻道。", 1)
