@@ -6,7 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from core.calibrate import make_campaign_rows
 from core.constants import AGES, GOALS, PLAT_LABEL, PLATFORMS
-from core.recommend import only_selected, recommend, totals
+from core.recommend import recommend, totals
 from core.scoring import reasons
 from core.utils import fmt, fmt_w, js_round, signed_pct, split_tags, today
 
@@ -35,7 +35,7 @@ class RecommendTab:
         self.app = app
         self._filling = False
         self._job = None
-        self._excl = set()      # 使用者取消勾選、不加入專案的 KOL id
+        self._excl = set()      # 使用者從推薦名單移除的 KOL id（系統會在預算內遞補）
         self._excl_key = None   # 條件一改，勾選就重設
 
         page.grid_columnconfigure(1, weight=1)
@@ -187,12 +187,11 @@ class RecommendTab:
         if not br["platforms"]:
             empty_box(out, "至少勾選一個平台，才能開始推薦。").pack(fill="x", pady=(0, 16))
             return
-        r = recommend(st.kols, br, st.calib)
         key = json.dumps(br, sort_keys=True, ensure_ascii=False)
         if key != self._excl_key:
             self._excl_key, self._excl = key, set()
-        sel = only_selected(r, self._excl, br["budget"])
-        t = totals(sel["picked"])
+        r = recommend(st.kols, br, st.calib, self._excl)
+        t = totals(r["picked"])
 
         # 摘要列
         sm = tk.Frame(out, bg=C["line"])
@@ -209,6 +208,7 @@ class RecommendTab:
 
         if not r["picked"]:
             empty_box(out, "目前條件下沒有適合的 KOL。可以試著提高預算、多勾幾個平台，或換用其他需求關鍵字。").pack(fill="x", pady=(20, 0))
+            self._removed_box(out, r)
             return
 
         head = tk.Frame(out, bg=C["paper"])
@@ -216,12 +216,14 @@ class RecommendTab:
         hl = tk.Frame(head, bg=C["paper"])
         hl.pack(side="left")
         lab(hl, f"推薦 {len(r['picked'])} 位 KOL", "h2").pack(anchor="w")
-        lab(hl, f"以「{GOALS[br['goal']]['label']}」為目標排序。已勾選 {len(sel['picked'])} 位加入專案，"
-                f"剩餘預算 NT${fmt(sel['left'])}。\n取消勾選的人不會存進專案和 Excel。", "hint").pack(anchor="w")
+        lab(hl, f"以「{GOALS[br['goal']]['label']}」為目標排序，剩餘預算 NT${fmt(r['left'])}。\n"
+                "取消勾選就會移除，其他人不動；空出來的預算會自動遞補下一位，付不起就不補。", "hint", wrap=520).pack(anchor="w")
         legend(head).pack(side="right", anchor="s")
 
         for e in r["picked"]:
-            self._pick_card(out, e, br, e["k"]["id"] not in self._excl)
+            self._pick_card(out, e, br, e.get("refill", False))
+
+        self._removed_box(out, r)
 
         if r["risky_out"]:
             names = "、".join(x["k"]["name"] for x in r["risky_out"])
@@ -240,8 +242,8 @@ class RecommendTab:
         name_var = tk.StringVar(value=default)
         ttk.Entry(row, textvariable=name_var, width=36).pack(side="left", padx=(0, 8))
         ttk.Button(row, text="儲存專案", style="Primary.TButton",
-                   command=lambda: self._save_campaign(name_var.get(), sel["picked"], br)).pack(side="left", padx=(0, 8))
-        ttk.Button(row, text="匯出 Excel 提案報告", command=lambda: self._export(name_var.get(), sel, br)).pack(side="left")
+                   command=lambda: self._save_campaign(name_var.get(), r["picked"], br)).pack(side="left", padx=(0, 8))
+        ttk.Button(row, text="匯出 Excel 提案報告", command=lambda: self._export(name_var.get(), r, br)).pack(side="left")
 
     def _toggle(self, kid, on):
         if on:
@@ -250,7 +252,21 @@ class RecommendTab:
             self._excl.add(kid)
         self.render()
 
-    def _pick_card(self, out, e, br, on=True):
+    def _removed_box(self, out, r):
+        """被使用者移除的人列在這裡，可以加回去。"""
+        if not r["removed"]:
+            return
+        box = tk.Frame(out, bg=C["paper"])
+        box.pack(fill="x", pady=(8, 0))
+        lab(box, f"你移除的 {len(r['removed'])} 位（不會存進專案和 Excel）", "small_bold").pack(anchor="w", pady=(0, 4))
+        for e in r["removed"]:
+            row = tk.Frame(box, bg=C["paper"])
+            row.pack(anchor="w", pady=2)
+            lab(row, f"{e['k']['name']}　{PLAT_LABEL.get(e['k']['platform'], e['k']['platform'])}　報價 NT${fmt(e['k']['price'])}",
+                "hint").pack(side="left", padx=(0, 10))
+            ttk.Button(row, text="加回", command=lambda kid=e["k"]["id"]: self._toggle(kid, True)).pack(side="left")
+
+    def _pick_card(self, out, e, br, new=False):
         rs = reasons(e, br)
         card = panel(out, pad=20)
         card.pack(fill="x", pady=(0, 12))
@@ -264,13 +280,13 @@ class RecommendTab:
 
         who = tk.Frame(left, bg=C["surface"])
         who.pack(anchor="w")
-        v = tk.BooleanVar(value=on)
+        v = tk.BooleanVar(value=True)
         ttk.Checkbutton(who, variable=v, command=lambda: self._toggle(e["k"]["id"], v.get())).pack(side="left", padx=(0, 6))
-        lab(who, e["k"]["name"], "name", fg=C["ink"] if on else C["muted"]).pack(side="left", padx=(0, 10))
+        lab(who, e["k"]["name"], "name").pack(side="left", padx=(0, 10))
         platform_chip(who, e["k"]["platform"]).pack(side="left", padx=(0, 10))
         risk_badge(who, e["m"]["level"]).pack(side="left")
-        if not on:
-            lab(who, "不加入專案", "hint").pack(side="left", padx=(10, 0))
+        if new:
+            lab(who, "遞補", "small_bold", fg=C["good"]).pack(side="left", padx=(10, 0))
         tag_row(left, e).pack(anchor="w", pady=(4, 0))
         line = tk.Frame(left, bg=C["surface"])
         line.pack(anchor="w", pady=(4, 0))
@@ -295,7 +311,7 @@ class RecommendTab:
 
     def _export(self, name, r, br):
         if not r["picked"]:
-            messagebox.showinfo("沒有勾選", "至少勾選一位 KOL 才能匯出提案報告。")
+            messagebox.showinfo("名單是空的", "推薦名單裡沒有人，沒辦法匯出提案報告。")
             return
         try:
             from core.report import export_excel
@@ -315,7 +331,7 @@ class RecommendTab:
 
     def _save_campaign(self, name, picked, br):
         if not picked:
-            messagebox.showinfo("沒有勾選", "至少勾選一位 KOL 才能存成專案。")
+            messagebox.showinfo("名單是空的", "推薦名單裡沒有人，沒辦法存成專案。")
             return
         name = name.strip() or ("未命名專案 " + today())
         self.app.state.campaigns.extend(make_campaign_rows(name, picked, br))

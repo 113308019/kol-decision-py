@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.calibrate import blended, calib_targets, demo_campaigns, fresh_calib, mape  # noqa: E402
 from core.constants import DEFAULT_BRIEF, sample_kols  # noqa: E402
-from core.recommend import only_selected, recommend  # noqa: E402
+from core.recommend import recommend  # noqa: E402
 from core.scoring import evaluate, fit_of, metrics, reasons, sp_ok  # noqa: E402
 from core.storage import AppState, import_csv  # noqa: E402
 
@@ -81,15 +81,31 @@ class CalibrateTest(unittest.TestCase):
 
 
 class ImportTest(unittest.TestCase):
-    def test_only_selected(self):
-        # 推薦名單取消勾選一位：專案少一位，剩餘預算加回他的報價，原本的推薦不變
-        r = recommend(sample_kols(), DEFAULT_BRIEF, fresh_calib())
-        drop = r["picked"][0]["k"]
-        sel = only_selected(r, {drop["id"]}, DEFAULT_BRIEF["budget"])
-        self.assertEqual(len(sel["picked"]), len(r["picked"]) - 1)
-        self.assertNotIn(drop["id"], [e["k"]["id"] for e in sel["picked"]])
-        self.assertEqual(sel["left"], r["left"] + drop["price"])
-        self.assertEqual(len(r["picked"]), len(sel["picked"]) + 1)
+    def test_remove_and_refill(self):
+        # 預算 5 萬：移除第一名，其他人不動，空出的錢夠請下一位，就遞補進來
+        kols, cal = sample_kols(), fresh_calib()
+        br = {**DEFAULT_BRIEF, "budget": 50000}
+        r0 = recommend(kols, br, cal)
+        drop = r0["picked"][0]["k"]["id"]
+        r1 = recommend(kols, br, cal, {drop})
+        ids = {e["k"]["id"] for e in r1["picked"]}
+        others = {e["k"]["id"] for e in r0["picked"]} - {drop}
+        self.assertNotIn(drop, ids)
+        self.assertTrue(others <= ids)
+        self.assertEqual([e["k"]["id"] for e in r1["removed"]], [drop])
+        self.assertTrue(all(e["refill"] == (e["k"]["id"] not in others) for e in r1["picked"]))
+        self.assertTrue(any(e["refill"] for e in r1["picked"]))
+        self.assertLessEqual(sum(e["k"]["price"] for e in r1["picked"]), 50000)
+
+    def test_remove_without_refill(self):
+        # 預算 15 萬：空出的 3.4 萬請不起其他符合條件的人，就不遞補，剩餘預算加回他的報價
+        kols, cal = sample_kols(), fresh_calib()
+        r0 = recommend(kols, DEFAULT_BRIEF, cal)
+        drop = r0["picked"][0]["k"]
+        r1 = recommend(kols, DEFAULT_BRIEF, cal, {drop["id"]})
+        self.assertEqual(len(r1["picked"]), len(r0["picked"]) - 1)
+        self.assertFalse(any(e["refill"] for e in r1["picked"]))
+        self.assertEqual(r1["left"], r0["left"] + drop["price"])
 
     def test_demo_campaigns_without_samples(self):
         # 只匯入真實資料、沒有內建範例 KOL 時，改用目前需求推薦的人做模擬結案
