@@ -110,6 +110,9 @@ h3{font-size:16px;font-weight:500;margin:0 0 8px}
 @media (max-width:720px){.pick{grid-template-columns:1fr}}
 .who{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .who strong{font-size:16px;font-weight:600}
+.who .sel{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer}
+.who .sel input{width:18px;height:18px;margin:0;accent-color:var(--accent,#2557d6);cursor:pointer}
+.pick.off{opacity:.55}
 .who .handle{color:var(--muted);font-size:13px}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--muted);line-height:1.6}
 .chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--pc,var(--muted))}
@@ -814,10 +817,18 @@ function tagChips(e,n=5){
   const tags=(e.k.tags||[]).slice().sort((a,b)=>isHit(b)-isHit(a)).slice(0,n);
   return tags.map(t=>`<span class="tag${isHit(t)?' hit':''}">${esc(t)}</span>`).join('');
 }
+// 推薦名單上取消勾選的人不加入專案和 Excel。只能刪人、不能加人，所以一定在預算內；條件一改就重設
+const selState={key:'',excl:new Set()};
+function selectedResult(br){
+  const r=recommend(br),key=JSON.stringify(br);
+  if(key!==selState.key){selState.key=key;selState.excl=new Set()}
+  const picked=r.picked.filter(e=>!selState.excl.has(e.k.id));
+  return {...r,picked,all:r.all,left:br.budget-picked.reduce((a,e)=>a+e.k.price,0),recommended:r.picked};
+}
 function renderRecommend(){
   const br=state.brief,out=document.getElementById('rec-out');
   if(!br.platforms.length){out.innerHTML=`<div class="empty"><p>至少勾選一個平台，才能開始推薦。</p></div>`;return}
-  const r=recommend(br);
+  const r=selectedResult(br);
   const tot=r.picked.reduce((a,e)=>({cost:a.cost+e.k.price,imp:a.imp+e.p.imp,clicks:a.clicks+e.p.clicks,conv:a.conv+e.p.conv,rev:a.rev+e.p.revenue}),{cost:0,imp:0,clicks:0,conv:0,rev:0});
   const roi=tot.cost>0?(tot.rev-tot.cost)/tot.cost:0;
   let h=`<div class="summary">
@@ -827,17 +838,17 @@ function renderRecommend(){
     <div><span>預期轉換</span><b>${fmt(tot.conv)} 筆</b></div>
     <div><span>預估 ROI</span><b class="${roi>=0?'roi-pos':'roi-neg'}">${tot.cost?(roi>=0?'+':'')+pct(roi,0):'—'}</b></div>
   </div>`;
-  if(!r.picked.length){
+  if(!r.recommended.length){
     h+=`<div class="empty" style="margin-top:20px"><p>目前條件下沒有適合的 KOL。可以試著提高預算、多勾幾個平台，或換用其他需求關鍵字。</p></div>`;
     out.innerHTML=h;return;
   }
-  h+=`<div class="reshead"><div><h2>推薦 ${r.picked.length} 位 KOL</h2><p class="hint">以「${GOALS[br.goal].label}」為目標排序，剩餘預算 NT$${fmt(r.left)}。</p></div>
+  h+=`<div class="reshead"><div><h2>推薦 ${r.recommended.length} 位 KOL</h2><p class="hint">以「${GOALS[br.goal].label}」為目標排序。已勾選 ${r.picked.length} 位加入專案，剩餘預算 NT$${fmt(r.left)}；取消勾選就不會存進專案和 Excel。</p></div>
     <div class="legend"><span><i class="s-fit"></i>契合度</span><span><i class="s-er"></i>互動品質</span><span><i class="s-reach"></i>觸及效率</span><span><i class="s-cost"></i>成本效益</span><span><i class="hatch"></i>風險扣分</span></div></div>`;
-  r.picked.forEach(e=>{
-    const rs=reasons(e,br);
-    h+=`<article class="pick">
+  r.recommended.forEach(e=>{
+    const rs=reasons(e,br),on=!selState.excl.has(e.k.id);
+    h+=`<article class="pick${on?'':' off'}">
       <div>
-        <div class="who"><strong>${esc(e.k.name)}</strong><span class="chip ${e.k.platform}">${PLAT_LABEL[e.k.platform]}</span><span class="risk ${e.m.level}">${RISK_LABEL[e.m.level]}</span></div>
+        <div class="who"><label class="sel"><input type="checkbox" data-sel="${esc(e.k.id)}" ${on?'checked':''} aria-label="把 ${esc(e.k.name)} 加入專案"></label><strong>${esc(e.k.name)}</strong><span class="chip ${e.k.platform}">${PLAT_LABEL[e.k.platform]}</span><span class="risk ${e.m.level}">${RISK_LABEL[e.m.level]}</span>${on?'':'<span class="hint">不加入專案</span>'}</div>
         <div class="tags" style="margin-top:4px">${tagChips(e)}</div>
         <div class="handle hint">@${esc(e.k.handle)}　粉絲 ${fmtW(e.k.followers)}　報價 <span class="price">NT$${fmt(e.k.price)}</span></div>
         <div class="score"><div class="total">${Math.round(e.total)}</div>${scoreBar(e,true)}</div>
@@ -857,7 +868,12 @@ function renderRecommend(){
   h+=`<div class="panel" style="margin-top:20px"><h3>把這個組合存成專案</h3><p class="hint">存下來後，到「結案回填」輸入實際成效，系統會比較預測和實際的差距。</p>
     <div class="inline" style="margin-top:12px"><input type="text" id="camp-name" aria-label="專案名稱" value="${esc((splitTags(br.keywords)[0]||'KOL')+'｜'+GOALS[br.goal].label+'專案 '+today())}"><button class="btn primary" id="save-camp">儲存專案</button></div></div>`;
   out.innerHTML=h;
+  out.querySelectorAll('[data-sel]').forEach(cb=>cb.onchange=()=>{
+    const id=cb.dataset.sel;if(cb.checked)selState.excl.delete(id);else selState.excl.add(id);
+    const y=window.scrollY;renderRecommend();window.scrollTo(0,y);
+  });
   document.getElementById('save-camp').onclick=()=>{
+    if(!r.picked.length){toast('至少勾選一位 KOL 才能存成專案');return}
     const name=document.getElementById('camp-name').value.trim()||('未命名專案 '+today());
     const cid=uid();
     r.picked.forEach(e=>state.campaigns.push({id:uid(),cid,campaign:name,date:today(),kolId:e.k.id,kolName:e.k.name,platform:e.k.platform,cost:e.k.price,aov:br.aov,base:e.p.base,pred:{imp:e.p.imp,clicks:e.p.clicks,conv:e.p.conv,revenue:e.p.revenue},actual:null}));
@@ -2248,12 +2264,12 @@ async function xSaveBinary(name,blob){
 document.getElementById('x-xlsx').onclick=async()=>{
   const msg=document.getElementById('x-xlsx-msg');msg.className='msg';
   if(!window.XLSX){msg.className='msg bad';msg.textContent='Excel 套件還在載入，請稍候再按一次。';return}
-  const br=state.brief,r=recommend(br);
-  if(!r.picked.length){msg.className='msg bad';msg.textContent='目前沒有推薦結果，先調整合作條件。';return}
+  const br=state.brief,r=selectedResult(br);
+  if(!r.picked.length){msg.className='msg bad';msg.textContent=r.recommended.length?'推薦名單都取消勾選了，至少勾選一位。':'目前沒有推薦結果，先調整合作條件。';return}
   const t=r.picked.reduce((a,e)=>(a.cost+=e.k.price,a.imp+=e.p.imp,a.clicks+=e.p.clicks,a.conv+=e.p.conv,a.rev+=e.p.revenue,a),{cost:0,imp:0,clicks:0,conv:0,rev:0});
   const name=document.getElementById('x-name').value.trim()||'KOL 合作提案';
   const sum=[['KOL 合作提案報告'],[],['專案名稱',name],['產出日期',today()],['總預算',br.budget],['行銷目標',GOALS[br.goal].label],['需求關鍵字',br.keywords],['平台',br.platforms.map(p=>PLAT_LABEL[p]).join('、')],[],
-    ['推薦人數',r.picked.length],['預計花費',t.cost],['剩餘預算',r.left],['預期曝光',Math.round(t.imp)],['預期點擊',Math.round(t.clicks)],['預期轉換',Math.round(t.conv)],['預估營收',Math.round(t.rev)],['預估 ROI',t.cost?+((t.rev-t.cost)/t.cost).toFixed(3):0],[],
+    ['合作人數',r.picked.length],['預計花費',t.cost],['剩餘預算',r.left],['預期曝光',Math.round(t.imp)],['預期點擊',Math.round(t.clicks)],['預期轉換',Math.round(t.conv)],['預估營收',Math.round(t.rev)],['預估 ROI',t.cost?+((t.rev-t.cost)/t.cost).toFixed(3):0],[],
     ['說明','報價與受眾為估計值；預期成效依各平台基準與歷次結案資料校正計算，實際成效依活動內容而定。']];
   const pick=r.picked.map((e,i)=>{const w=reasons(e,br);return{'順位':i+1,'KOL':e.k.name,'帳號':'@'+e.k.handle,'平台':PLAT_LABEL[e.k.platform],'分類':e.k.category,'粉絲數':e.k.followers,'平均觀看':e.k.avg_views,'互動率':+xEr(e.k).toFixed(4),'報價':e.k.price,'綜合分':Math.round(e.total),'風險':RISK_LABEL[e.m.level],'預期曝光':Math.round(e.p.imp),'預期點擊':Math.round(e.p.clicks),'預期轉換':Math.round(e.p.conv),'預估ROI':+e.p.roi.toFixed(3),'推薦理由':w.good.join('；'),'注意事項':w.bad.join('；')}});
   const all=r.all.slice().sort((a,b)=>b.total-a.total).map(e=>({'KOL':e.k.name,'平台':PLAT_LABEL[e.k.platform],'分類':e.k.category,'綜合分':Math.round(e.total),'契合度':Math.round(e.s.fit),'互動品質':Math.round(e.s.er),'觸及效率':Math.round(e.s.reach),'成本效益':Math.round(e.s.cost),'風險分':e.m.risk,'風險':RISK_LABEL[e.m.level],'報價':e.k.price}));

@@ -1,11 +1,12 @@
 """分頁 1：推薦組合。左邊輸入合作條件，右邊即時顯示推薦的 KOL。"""
+import json
 import math
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from core.calibrate import make_campaign_rows
 from core.constants import AGES, GOALS, PLAT_LABEL, PLATFORMS
-from core.recommend import recommend, totals
+from core.recommend import only_selected, recommend, totals
 from core.scoring import reasons
 from core.utils import fmt, fmt_w, js_round, signed_pct, split_tags, today
 
@@ -34,6 +35,8 @@ class RecommendTab:
         self.app = app
         self._filling = False
         self._job = None
+        self._excl = set()      # 使用者取消勾選、不加入專案的 KOL id
+        self._excl_key = None   # 條件一改，勾選就重設
 
         page.grid_columnconfigure(1, weight=1)
         page.grid_rowconfigure(0, weight=1)
@@ -185,7 +188,11 @@ class RecommendTab:
             empty_box(out, "至少勾選一個平台，才能開始推薦。").pack(fill="x", pady=(0, 16))
             return
         r = recommend(st.kols, br, st.calib)
-        t = totals(r["picked"])
+        key = json.dumps(br, sort_keys=True, ensure_ascii=False)
+        if key != self._excl_key:
+            self._excl_key, self._excl = key, set()
+        sel = only_selected(r, self._excl, br["budget"])
+        t = totals(sel["picked"])
 
         # 摘要列
         sm = tk.Frame(out, bg=C["line"])
@@ -209,11 +216,12 @@ class RecommendTab:
         hl = tk.Frame(head, bg=C["paper"])
         hl.pack(side="left")
         lab(hl, f"推薦 {len(r['picked'])} 位 KOL", "h2").pack(anchor="w")
-        lab(hl, f"以「{GOALS[br['goal']]['label']}」為目標排序，剩餘預算 NT${fmt(r['left'])}。", "hint").pack(anchor="w")
+        lab(hl, f"以「{GOALS[br['goal']]['label']}」為目標排序。已勾選 {len(sel['picked'])} 位加入專案，"
+                f"剩餘預算 NT${fmt(sel['left'])}。\n取消勾選的人不會存進專案和 Excel。", "hint").pack(anchor="w")
         legend(head).pack(side="right", anchor="s")
 
         for e in r["picked"]:
-            self._pick_card(out, e, br)
+            self._pick_card(out, e, br, e["k"]["id"] not in self._excl)
 
         if r["risky_out"]:
             names = "、".join(x["k"]["name"] for x in r["risky_out"])
@@ -232,10 +240,17 @@ class RecommendTab:
         name_var = tk.StringVar(value=default)
         ttk.Entry(row, textvariable=name_var, width=36).pack(side="left", padx=(0, 8))
         ttk.Button(row, text="儲存專案", style="Primary.TButton",
-                   command=lambda: self._save_campaign(name_var.get(), r["picked"], br)).pack(side="left", padx=(0, 8))
-        ttk.Button(row, text="匯出 Excel 提案報告", command=lambda: self._export(name_var.get(), r, br)).pack(side="left")
+                   command=lambda: self._save_campaign(name_var.get(), sel["picked"], br)).pack(side="left", padx=(0, 8))
+        ttk.Button(row, text="匯出 Excel 提案報告", command=lambda: self._export(name_var.get(), sel, br)).pack(side="left")
 
-    def _pick_card(self, out, e, br):
+    def _toggle(self, kid, on):
+        if on:
+            self._excl.discard(kid)
+        else:
+            self._excl.add(kid)
+        self.render()
+
+    def _pick_card(self, out, e, br, on=True):
         rs = reasons(e, br)
         card = panel(out, pad=20)
         card.pack(fill="x", pady=(0, 12))
@@ -249,9 +264,13 @@ class RecommendTab:
 
         who = tk.Frame(left, bg=C["surface"])
         who.pack(anchor="w")
-        lab(who, e["k"]["name"], "name").pack(side="left", padx=(0, 10))
+        v = tk.BooleanVar(value=on)
+        ttk.Checkbutton(who, variable=v, command=lambda: self._toggle(e["k"]["id"], v.get())).pack(side="left", padx=(0, 6))
+        lab(who, e["k"]["name"], "name", fg=C["ink"] if on else C["muted"]).pack(side="left", padx=(0, 10))
         platform_chip(who, e["k"]["platform"]).pack(side="left", padx=(0, 10))
         risk_badge(who, e["m"]["level"]).pack(side="left")
+        if not on:
+            lab(who, "不加入專案", "hint").pack(side="left", padx=(10, 0))
         tag_row(left, e).pack(anchor="w", pady=(4, 0))
         line = tk.Frame(left, bg=C["surface"])
         line.pack(anchor="w", pady=(4, 0))
@@ -275,6 +294,9 @@ class RecommendTab:
             lab(f, v, "num_xl", fg=color or C["ink"]).pack(anchor="w")
 
     def _export(self, name, r, br):
+        if not r["picked"]:
+            messagebox.showinfo("沒有勾選", "至少勾選一位 KOL 才能匯出提案報告。")
+            return
         try:
             from core.report import export_excel
         except ImportError as e:
@@ -292,6 +314,9 @@ class RecommendTab:
         self.app.toast("已匯出 " + path)
 
     def _save_campaign(self, name, picked, br):
+        if not picked:
+            messagebox.showinfo("沒有勾選", "至少勾選一位 KOL 才能存成專案。")
+            return
         name = name.strip() or ("未命名專案 " + today())
         self.app.state.campaigns.extend(make_campaign_rows(name, picked, br))
         self.app.persist()

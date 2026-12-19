@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.calibrate import blended, calib_targets, demo_campaigns, fresh_calib, mape  # noqa: E402
 from core.constants import DEFAULT_BRIEF, sample_kols  # noqa: E402
-from core.recommend import recommend  # noqa: E402
+from core.recommend import only_selected, recommend  # noqa: E402
 from core.scoring import evaluate, fit_of, metrics, reasons, sp_ok  # noqa: E402
 from core.storage import AppState, import_csv  # noqa: E402
 
@@ -81,6 +81,16 @@ class CalibrateTest(unittest.TestCase):
 
 
 class ImportTest(unittest.TestCase):
+    def test_only_selected(self):
+        # 推薦名單取消勾選一位：專案少一位，剩餘預算加回他的報價，原本的推薦不變
+        r = recommend(sample_kols(), DEFAULT_BRIEF, fresh_calib())
+        drop = r["picked"][0]["k"]
+        sel = only_selected(r, {drop["id"]}, DEFAULT_BRIEF["budget"])
+        self.assertEqual(len(sel["picked"]), len(r["picked"]) - 1)
+        self.assertNotIn(drop["id"], [e["k"]["id"] for e in sel["picked"]])
+        self.assertEqual(sel["left"], r["left"] + drop["price"])
+        self.assertEqual(len(r["picked"]), len(sel["picked"]) + 1)
+
     def test_demo_campaigns_without_samples(self):
         # 只匯入真實資料、沒有內建範例 KOL 時，改用目前需求推薦的人做模擬結案
         kols = [k for k in sample_kols() if k["id"] not in ("s18", "s1", "s13", "s27", "s3")]

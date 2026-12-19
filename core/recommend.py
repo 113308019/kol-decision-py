@@ -34,6 +34,13 @@ def recommend(kols, brief, calib):
     return {"picked": picked, "left": left, "all": all_e, "risky_out": risky_out}
 
 
+def only_selected(result, excluded, budget):
+    """使用者在推薦名單取消勾選的人不加入專案。只從推薦名單裡刪人、不加人，所以一定在預算內。
+    回傳只含勾選者的結果，剩餘預算重算。"""
+    picked = [e for e in result["picked"] if e["k"]["id"] not in excluded]
+    return {**result, "picked": picked, "left": budget - sum(e["k"]["price"] for e in picked)}
+
+
 def totals(picked):
     t = {"cost": 0, "imp": 0, "clicks": 0, "conv": 0, "rev": 0}
     for e in picked:
